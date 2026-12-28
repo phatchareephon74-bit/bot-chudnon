@@ -9,9 +9,9 @@ const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 
 const BASE = 'https://raw.githubusercontent.com/phatchareephon74-bit/bot-chudnon/main/images';
 
-const A = ['a09','a11','a17','a21','a29','a38','a49','a54','a77','a79','a83','a85','a87','a90','a93','a97','a105','a107','a109','a111','a113','a115','a117','a119'];
+const A = ['a09','a11','a17','a21','a29','a38','a49','a77','a79','a83','a85','a87','a90','a93','a97','a105','a107','a109','a111','a113','a115','a117','a119'];
 const B = ['b01','b03','b13','b21','b23'];
-const D = ['d01','d03','d05','d07','d09','d11','d13','d21','d23','d25','d31','d33','d35','d37','d53','d55','d57','d67','d71','d73','d77','d85','d87','d89'];
+const D = ['d01','d03','d05','d07','d09','d11','d13','d21','d23','d25','d31','d33','d35','d37','d53','d55','d57','d67','d71','d73','d77','d85','d89'];
 const SINGLES = ['dressmix','krajom1','review1','review2','review3','review4'];
 const ALL_IMAGES = [...A, ...B, ...D, ...SINGLES];
 
