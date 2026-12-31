@@ -55,6 +55,8 @@ const CLAIM_APOLOGY_BUBBLE_1 = 'กราบขออภัยแทนน้อ
 const CLAIM_APOLOGY_BUBBLE_2 = 'ทางร้านรับผิดชอบค่า🥹';
 const CLAIM_MISSING_BUBBLE_3 = 'รบกวนขอ\n1.รูปถ่ายสินค้าคู่กับซอง \n2.วีดีโอก่อนแกะหน่อยค่า\n🙏🙏🙏';
 const CLAIM_DEFECT_BUBBLE_3 = 'รบกวนขอรูปถ่ายสินค้าคู่กับซองหน่อยค่า🙏🙏🙏';
+const CLAIM_ADJUST_REPLY = 'รับทราบจ้า เดี๋ยวแอดมินตรวจสอบและแก้รายการเคลมให้ตามที่อยู่เดิมนะจ้ะคุณพี่🙏';
+const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
 const HOLDING_ADMIN_REPLY = 'สักครู่นะจ้ะคุณพี่ เดี๋ยวทางร้านขออนุญาติเชคข้อมูลสักครู่ค่า🙏🙏🙏';
 const STOCK_AVAILABLE_REPLY = 'มีจ้า มีตามรูปที่ส่งให้ด้านบนประวัติแชทเลยค่า รับสีอะไรบ้างจ้ะ🥰';
 const ADDRESS_IMAGE_CONFIRM_Q = 'ที่อยู่ถูกต้องไหมจ้ะ🥰';
@@ -394,12 +396,23 @@ function formatCodesByProduct(codes, colors, orderObj){
       parts.push(baseProd + ' ' + colors.join(' + '));
     }
   }
+  const colorNote = (orderObj && orderObj.colorNote) ? orderObj.colorNote : '';
+  const rQty = (orderObj && orderObj.ruffleQty) ? Number(orderObj.ruffleQty) : 0;
+  const dQty = (orderObj && orderObj.dressQty) ? Number(orderObj.dressQty) : 0;
   const kQty = (orderObj && orderObj.krajomQty) ? Number(orderObj.krajomQty) : 0;
-  if(kQty > 0){
+  const hasMultiStyleQty = !parts.length && ((rQty > 0 && dQty > 0) || (rQty > 0 && kQty > 0) || (dQty > 0 && kQty > 0));
+  if(hasMultiStyleQty){
+    const cLabel = colorNote || 'คละสีสวยๆ';
+    if(rQty > 0) parts.push('ชุดนอนแขนระบาย' + cLabel + ' ' + rQty + ' ชุด');
+    if(dQty > 0) parts.push('ชุดเดรสคอกลมแขนสั้น' + cLabel + ' ' + dQty + ' ชุด');
+    if(kQty > 0){
+      const kNoteM = (orderObj && orderObj.krajomNote) ? orderObj.krajomNote : 'คละสีสวยๆ';
+      parts.push('กระโจมอก' + kNoteM + ' ' + kQty + ' ตัว');
+    }
+  } else if(kQty > 0){
     const kNote = (orderObj && orderObj.krajomNote) ? orderObj.krajomNote : 'คละสีสวยๆ';
     parts.push('กระโจมอก' + kNote + ' ' + kQty + ' ตัว');
   }
-  const colorNote = (orderObj && orderObj.colorNote) ? orderObj.colorNote : '';
   if(!parts.length){
     const baseProd = (orderObj && orderObj.preferredType) ? orderObj.preferredType : 'ชุดนอนแขนระบาย';
     if(colorNote) parts.push(baseProd + colorNote);
@@ -660,6 +673,103 @@ function extractQty(text){
     }
   }
   return null;
+}
+function parseThaiOrArabicQty(raw){
+  if(!raw) return 0;
+  const t = normalizeText(String(raw)).trim();
+  if(/^\d+$/.test(t)){
+    const n = parseInt(t, 10);
+    return (n > 0 && n <= 200) ? n : 0;
+  }
+  const map = {
+    'ยี่สิบ': 20, 'สิบเก้า': 19, 'สิบแปด': 18, 'สิบเจ็ด': 17, 'สิบหก': 16,
+    'สิบห้า': 15, 'สิบสี่': 14, 'สิบสาม': 13, 'สิบสอง': 12, 'สิบเอ็ด': 11,
+    'สิบ': 10, 'เก้า': 9, 'แปด': 8, 'เจ็ด': 7, 'หก': 6,
+    'ห้า': 5, 'สี่': 4, 'สาม': 3, 'สอง': 2, 'หนึ่ง': 1
+  };
+  return map[t] || 0;
+}
+function mapStyleTokenToKey(tok){
+  if(!tok) return '';
+  const t = String(tok).toLowerCase();
+  if(t.includes('กระโจม') || t.includes('กะโจม')) return 'krajom';
+  if(t.includes('ไม่มีแขน') || t.includes('ไม่เอาแขน') || t.includes('ไม่รับแขน') || t.includes('แขนกุด') || t.includes('แขนระบาย') || t.includes('ระบายแขน')) return 'ruffle';
+  if(t.includes('เดรส') || t.includes('เดช') || t.includes('คอกลม') || t.includes('แขนสั้น') || t.includes('มีแขน')) return 'dress';
+  return '';
+}
+function extractMultiStyleQty(text){
+  const empty = { ruffleQty: 0, dressQty: 0, krajomQty: 0, totalQty: 0, styleCount: 0 };
+  if(!text) return empty;
+  let s = normalizeText(String(text));
+  if(s.includes('189') || s.includes('ยกกระสอบ') || s.includes('ราคาส่ง') || s.includes('400 ผืน')) return empty;
+  // ตัดเบอร์โทร, น้ำหนัก/รอบอก/ไซส์ (ไม่ตัดคำว่า กระโจมอก!), คำว่า "รวม X ชุด", และข้อความปฏิเสธคอจีบ/กระโจมอกออกก่อน
+  s = s.replace(/0\d{2}[-\s]?\d{3}[-\s]?\d{4}/g, ' ');
+  s = s.replace(/รหัสละ\s*\d+\s*(?:ตัว|ต้ว|ตั้ว|ชุด|ชุค|ชด)/g, ' ').replace(/=\s*1\s*(?:ตัว|ต้ว|ตั้ว|ชุด|ชุค|ชด)/g, ' ');
+  s = s.replace(/(?:รวมทั้งสิ้น|รวมทั้งหมด|รวมเป็น|ทั้งหมด|รวม)\s*\d+\s*(?:ชุด|ชุค|ชด|ตัว|ต้ว|ตั้ว)/g, ' ');
+  s = s.replace(/(?<!กระโจม)(?<!กะโจม)(?:รอบอก|หน้าอก|อก|เอว|สะโพก|ยาว|ความยาว|น้ำหนัก|หนัก|นน\.?)\s*\d+(?:\s*-\s*\d+)?/gi, ' ');
+  s = s.replace(/(?:ไม่เอา|ไม่รับ)\s*(?:คอจีบ|กระโจมอกอาบน้ำ|กระโจมอก|กะโจมอก|กระโจม|กะโจม)/g, ' ');
+
+  // เรียงคำยาวไปสั้น และวาง "ไม่มีแขน/ไม่เอาแขน" ก่อน "มีแขน" เสมอ
+  const styleAlt = 'ชุดกระโจมอกอาบน้ำ|กระโจมอกอาบน้ำ|ชุดกระโจมอก|ชุดกะโจมอก|กระโจมอก|กะโจมอก|กระโจม|กะโจม|ชุดนอนแขนระบาย|แบบไม่มีแขน|ไม่มีแขน|ไม่เอาแขน|ไม่รับแขน|แขนระบาย|ระบายแขน|แขนกุด|ชุดเดรสคอกลมแขนสั้น|ชุดเดรสคอกลม|เดรสคอกลมแขนสั้น|เดรสคอกลม|เดชคอกลม|คอกลมแขนสั้น|คอกลม|แบบมีแขน|มีแขน|แขนสั้น|ชุดเดรส|เดรส|เดช';
+  const numAlt = '\\d{1,2}|ยี่สิบ|สิบเก้า|สิบแปด|สิบเจ็ด|สิบหก|สิบห้า|สิบสี่|สิบสาม|สิบสอง|สิบเอ็ด|สิบ|เก้า|แปด|เจ็ด|หก|ห้า|สี่|สาม|สอง|หนึ่ง';
+  const unitAlt = 'ชุด|ชุค|ชด|ตัว|ต้ว|ตั้ว';
+  const hasAnyUnit = new RegExp('(?:' + unitAlt + ')').test(s);
+
+  const counts = { ruffle: 0, dress: 0, krajom: 0 };
+
+  // กรณีพิเศษ: "แขนระบายกับคอกลม อย่างละ 2 ชุด"
+  const mEach = s.match(new RegExp('อย่างละ\\s*(' + numAlt + ')\\s*(?:' + unitAlt + ')?'));
+  if(mEach){
+    const eachVal = parseThaiOrArabicQty(mEach[1]);
+    if(eachVal > 0){
+      const styleReAll = new RegExp(styleAlt, 'g');
+      const seenStyles = [];
+      let ms;
+      while((ms = styleReAll.exec(s)) !== null){
+        const k = mapStyleTokenToKey(ms[0]);
+        if(k && !seenStyles.includes(k)) seenStyles.push(k);
+      }
+      if(seenStyles.length >= 2){
+        for(const sk of seenStyles) counts[sk] = eachVal;
+        const totE = counts.ruffle + counts.dress + counts.krajom;
+        return { ruffleQty: counts.ruffle, dressQty: counts.dress, krajomQty: counts.krajom, totalQty: totE, styleCount: seenStyles.length };
+      }
+    }
+  }
+
+  // รูปแบบที่ 1: <ชื่อรุ่น> <จำนวน> [ชุด/ตัว] (อนุญาตให้ละหน่วยได้เฉพาะเมื่อทั้งข้อความมีหน่วยอย่างน้อย 1 จุด เช่น "แขนระบาย 4 คอกลม 4 ชุด")
+  const reAfter = new RegExp('(' + styleAlt + ')\\s*(?:คละสี|สีอ่อน|สีเข้ม|สีไรก็ได้|สีอะไรก็ได้)?\\s*(' + numAlt + ')' + (hasAnyUnit ? '(?:\\s*(?:' + unitAlt + '))?' : '\\s*(?:' + unitAlt + ')'), 'g');
+  const matchedSpans = [];
+  let m;
+  while((m = reAfter.exec(s)) !== null){
+    const key = mapStyleTokenToKey(m[1]);
+    const val = parseThaiOrArabicQty(m[2]);
+    if(key && val > 0){
+      counts[key] += val;
+      matchedSpans.push([m.index, m.index + m[0].length]);
+    }
+  }
+
+  // รูปแบบที่ 2: <จำนวน> <ชุด/ตัว> <ชื่อรุ่น> (เช่น "4 ชุด แขนระบาย 4 ชุด คอกลม") เฉพาะส่วนที่ยังไม่ถูกจับ
+  if(Object.values(counts).filter(function(v){ return v > 0; }).length < 2){
+    let sRem = s;
+    for(let i = matchedSpans.length - 1; i >= 0; i--){
+      sRem = sRem.slice(0, matchedSpans[i][0]) + ' ' + sRem.slice(matchedSpans[i][1]);
+    }
+    const reBefore = new RegExp('(' + numAlt + ')\\s*(?:' + unitAlt + ')\\s*(' + styleAlt + ')', 'g');
+    let mb;
+    while((mb = reBefore.exec(sRem)) !== null){
+      const val = parseThaiOrArabicQty(mb[1]);
+      const key = mapStyleTokenToKey(mb[2]);
+      if(key && val > 0){
+        counts[key] += val;
+      }
+    }
+  }
+
+  const styleCount = (counts.ruffle > 0 ? 1 : 0) + (counts.dress > 0 ? 1 : 0) + (counts.krajom > 0 ? 1 : 0);
+  const totalQty = counts.ruffle + counts.dress + counts.krajom;
+  return { ruffleQty: counts.ruffle, dressQty: counts.dress, krajomQty: counts.krajom, totalQty: totalQty, styleCount: styleCount };
 }
 
 function isCOD(text){
@@ -1761,18 +1871,53 @@ function isStyleRecommendationQuestion(text){
   ];
   return phrases.some(function(p){ return s.includes(p); });
 }
+function isReturnedOrRejectedParcelNotice(text){
+  if(!text) return false;
+  const s = normalizeText(text).replace(/ไดั/g, 'ได้').toLowerCase().trim();
+  if(!s) return false;
+  // ห้ามชนกับคำถามก่อนซื้อ (เช่น ใส่ไม่ได้คืนได้ไหม / ตีกลับได้ไหม) หรือคำขอคืนเงิน หรือการสั่งซื้อใหม่
+  if(/[?？]/.test(s) || /(?:ได้ไหม|ได้มั้ย|ได้มัย|คืนได้ไหม|คืนได้มั้ย|เปลี่ยนได้ไหม|เปลี่ยนได้มั้ย|ตีกลับได้ไหม|ตีกลับได้มั้ย|ไหม|มั้ย|มัย|ป่าว|เปล่า|หรือเปล่า|รึเปล่า)/.test(s)) return false;
+  if(s.includes('คืนเงิน')) return false;
+  if(s.includes('ไม่ตีกลับ')) return false;
+  if(extractCodes(text).length > 0 || isAddMore(text) || s.includes('สั่งใหม่') || s.includes('สั่งซื้อใหม่')) return false;
+  const strongPhrases = [
+    'ส่งคืนจ้า','ส่งคืนค่ะ','ส่งคืนคะ','ส่งคืนครับ','ส่งคืนนะ','ส่งคืนแล้ว','ส่งคืนไปแล้ว','ส่งคืนขนส่ง','ส่งคืนคนส่ง','ส่งคืนถ้า','ส่งคืนไม่',
+    'ตีกลับแล้ว','ตีกลับไปแล้ว','ตีกลับจ้า','ตีกลับค่ะ','ตีกลับคะ','ตีกลับครับ','ตีกลับนะ','ขอตีกลับ',
+    'คนส่งเก็บ','ขนส่งเก็บ','คนส่งเอาไป','ขนส่งเอาไป','คนส่งเอากลับ','ขนส่งเอากลับ','ขนส่งรับกลับ','คนส่งรับกลับ',
+    'คืนคนส่ง','คืนขนส่ง','คืนพนักงาน','ให้ขนส่งเอากลับ','ให้คนส่งเอากลับ',
+    'ไม่รับของจ้า','ไม่รับของค่ะ','ไม่รับของคะ','ไม่รับของครับ','ไม่รับของนะ','ไม่รับพัสดุ','ปฏิเสธรับ','ปฏิเสธการรับ'
+  ];
+  if(strongPhrases.some(function(p){ return s.includes(p); })) return true;
+  if(/(?:ส่งคืน|ตีกลับ).{0,25}(?:ไม่รับ|ไม่เอา|ใส่ไม่ได้|ชุดสั้น|ไปแล้ว|แล้ว|คนส่ง|ขนส่ง|พนักงาน)/.test(s)) return true;
+  if(/(?:ไม่รับ|ไม่เอา|ใส่ไม่ได้|ชุดสั้น).{0,25}(?:ส่งคืน|ตีกลับ)/.test(s)) return true;
+  if(/(?:เก็บชุด|เก็บของ|เก็บพัสดุ|เอากลับ).{0,15}(?:ไปแล้ว|กลับไป|แล้ว)/.test(s)) return true;
+  return false;
+}
 function isReceivedOrderFeedback(text){
   if(!text) return false;
-  const s = normalizeText(text).toLowerCase();
-  if(s.includes('ยังไม่ได้') || s.includes('ไม่ได้รับ') || s.includes('ไม่ครบ') || s.includes('ขาดไป')) return false;
+  if(isReturnedOrRejectedParcelNotice(text)) return false;
+  const s = normalizeText(text).replace(/ไดั/g, 'ได้').toLowerCase();
+  // กรองเฉพาะกรณี "ยังไม่ได้รับของ/สินค้า" หรือส่งคืน/ตีกลับ ไม่ไปบล็อกประโยคอย่าง "ของได้แล้วค่ะ แต่ยังไม่ได้เช็ค / ยังไม่ได้แกะ"
+  const notReceivedPhrases = ['ยังไม่ได้รับ','ยังไม่ได้ของ','ยังไม่ได้สินค้า','ยังไม่ได้ชุด','ยังไม่ได้พัสดุ','ไม่ได้รับ','ไม่ครบ','ขาดไป','ส่งคืน','ตีกลับ'];
+  if(notReceivedPhrases.some(function(w){ return s.includes(w); })) return false;
   if(isMissingItemComplaint(text) || isWrongOrDefectComplaint(text)) return false;
   if(extractCodes(text).length > 0 || extractQty(text) || isAddMore(text)) return false;
   const receivedWords = [
-    'ได้รับสินค้าแล้ว','ได้รับของแล้ว','ได้ของแล้ว','ได้รับพัสดุแล้ว','รับสินค้าแล้ว','รับของแล้ว',
-    'ได้ชุดแล้ว','ได้รับชุดแล้ว','ของถึงแล้ว','พัสดุถึงแล้ว','ได้รับแล้วครบ','ถึงแล้วครบ',
-    'ครบตามจำนวน','ครบตามที่สั่ง'
+    'ได้รับสินค้าแล้ว','ได้รับของแล้ว','ได้ของแล้ว','ของได้แล้ว','ได้รับพัสดุแล้ว','รับสินค้าแล้ว','รับของแล้ว',
+    'ได้ชุดแล้ว','ได้รับชุดแล้ว','ได้รับชุดนอนแล้ว','ได้ชุดนอนแล้ว','รับชุดนอนแล้ว','ได้รับแล้ว',
+    'ของถึงแล้ว','ของมาถึงแล้ว','ของมาส่งแล้ว','พัสดุถึงแล้ว',
+    'รับของเรียบร้อย','ได้รับของเรียบร้อย','ได้ของเรียบร้อย','ได้รับเรียบร้อย','รับเรียบร้อย',
+    'ถึงเรียบร้อย','ของถึงเรียบร้อย','ส่งถึงเรียบร้อย','ได้รับสินค้าเรียบร้อย','ได้รับชุดเรียบร้อย','ได้รับพัสดุเรียบร้อย',
+    'ได้รับแล้วครบ','ถึงแล้วครบ','ครบตามจำนวน','ครบตามที่สั่ง'
   ];
   return receivedWords.some(function(w){ return s.includes(w); });
+}
+function isAlreadyTransferredNotice(text){
+  if(!text) return false;
+  const s = normalizeText(text).toLowerCase();
+  if(/[?？]/.test(s) || /(?:ได้ไหม|ได้มั้ย|ได้มัย|มีโอน|ขอเลข|เลขบัญชี|เลขบช)/.test(s)) return false;
+  const pastWords = ['โอนไปแล้ว','โอนไปเเล้ว','โอนแล้ว','โอนเเล้ว','โอนให้แล้ว','โอนให้เเล้ว','โอนให้ขนส่ง','โอนให้พนักงาน','โอนจ่ายแล้ว','โอนเรียบร้อย','โอนเงินแล้ว','โอนเงินเเล้ว','โอนเงินไปแล้ว','โอนเงินเรียบร้อย'];
+  return pastWords.some(function(w){ return s.includes(w); });
 }
 function getReceivedOrderReply(text){
   if(!text) return RECEIVED_THANK_YOU_REPLY;
@@ -2279,11 +2424,26 @@ function syncOrderPassively(order, role, rawText){
       order.skipReviewFollowup = true;
       return;
     }
-    // แอดมินพิมพ์คุยเองระหว่าง stop -> อัปเดต stage ออเดอร์ตามบริบทเพื่อให้ตอนกด on บอทต่อบทได้เนียน
+    // แอดมินพิมพ์คุยเองหรือสรุปงาน -> อัปเดต stage ออเดอร์ตามบริบท (แยกโหมดเคลมออกจากการขายปกติ)
     if(text.includes('***') && /\bEnd\b/i.test(text)){
+      const isClaimSummaryEcho = text.includes('เคลม') || order.stage === 'await_claim_evidence' || !!order.isClaimCase;
       order.stage = 'done';
       order.doneAt = Date.now();
       order.lineSent = true;
+      if(isClaimSummaryEcho){
+        order.isClaimCase = true;
+        order.claimActiveAt = Date.now();
+        order.skipReviewFollowup = true;
+      } else {
+        order.isClaimCase = false;
+        order.claimActiveAt = 0;
+      }
+      return;
+    }
+    if(isAdminClaimMessage(text)){
+      order.isClaimCase = true;
+      order.claimActiveAt = Date.now();
+      order.skipReviewFollowup = true;
       return;
     }
     if(text.includes('020475444160')){
@@ -2487,6 +2647,33 @@ async function classifyComplaintWithGemini(text){
     console.log('[COMPLAINT-AI] fail', e.message);
     return 'OTHER';
   }
+}
+function isAdminClaimMessage(text){
+  if(!text) return false;
+  const s = normalizeText(text).toLowerCase();
+  if(s.includes('***') && s.includes('เคลม')) return true;
+  const phrases = [
+    'จัดส่งให้ใหม่','ส่งให้ใหม่','ส่งเคลม','รายการเคลม','ชุดที่เหลืออีก',
+    'ขาดเดรส','ขาดชุดนอน','ขาดกระโจม','ส่งเพิ่มให้ใหม่','ส่งตามไปให้'
+  ];
+  return phrases.some(function(p){ return s.includes(p); });
+}
+function isActiveClaimWindow(order){
+  if(!order) return false;
+  if(order.stage === 'await_claim_evidence') return true;
+  if(order.isClaimCase && order.claimActiveAt && (Date.now() - Number(order.claimActiveAt) < CLAIM_WINDOW_MS)) return true;
+  return false;
+}
+function isExplicitNewPurchaseDuringClaim(text){
+  if(!text) return false;
+  const s = normalizeText(text).toLowerCase();
+  return ['สั่งซื้อเพิ่ม','สั่งซื้อใหม่','ขอสั่งซื้อเพิ่ม','ขอสั่งซื้อใหม่','สั่งรอบใหม่','ซื้อเพิ่มอีก'].some(function(w){ return s.includes(w); });
+}
+function isClaimAdjustmentMessage(text){
+  if(!text) return false;
+  if(extractCodes(text).length > 0 || !!extractQty(text) || extractMultiStyleQty(text).totalQty > 0 || extractColors(text).length > 0 || extractExcludedColors(text).length > 0) return true;
+  const s = normalizeText(text).toLowerCase();
+  return /(?:ขอเป็น|เปลี่ยนเป็น|ขอเปลี่ยน|ขอแก้|แก้ไข|แขนระบาย|คอกลม|เดรส|กระโจม|กะโจม|คละสี|สีอ่อน|สีเข้ม|ไม่เอาสี|ที่อยู่ใหม่|เปลี่ยนที่อยู่)/.test(s);
 }
 function isStockAvailabilityQuestion(text){
   if(!text) return false;
@@ -4486,7 +4673,7 @@ function isPureGreetingForFastDelay(text, history){
   if(!text) return false;
   const s = normalizeText(text).trim().toLowerCase();
   if(!s) return false;
-  if(isTrackingQuestion(text) || hasTrackingHint(text) || isMissingItemComplaint(text) || isWrongOrDefectComplaint(text) || isNeedsAdminDirect(text) || isStockAvailabilityQuestion(text) || hasComplaintHint(text)) return false;
+  if(isTrackingQuestion(text) || hasTrackingHint(text) || isMissingItemComplaint(text) || isWrongOrDefectComplaint(text) || isNeedsAdminDirect(text) || isStockAvailabilityQuestion(text) || hasComplaintHint(text) || isReceivedOrderFeedback(text) || isReturnedOrRejectedParcelNotice(text)) return false;
   if(extractCodes(text).length > 0 || extractPhones(text).length > 0 || hasAddressMarker(text)) return false;
   if(isWantImagesRepeat(text)) return true;
   if((!history || history.length === 0) && s.length <= 20 && !extractQty(text) && extractColors(text).length === 0) return true;
@@ -4698,7 +4885,7 @@ async function handleOneMessaging(messaging){
       await removePendingPhoneConfirm(senderId);
       clearReadFollowup(senderId);
       state.history = [];
-      state.order = { qty: 0, codes: [], stage: 'idle', catalogSent: true, pageId: pageId || LAST_PAGE_ID, capiSent: false, lineSent: false, reviewFollowupSent: false, remoteImagesSent: false, declined: false, paidAmount: 0, slipVerified: false, skipReviewFollowup: false, colorNote: '', noDupColor: false, excludeColors: [], trackingNumber: '', courier: '', trackingOldPhone: '', pendingNewTrackingPhone: '', lastUserMsgAt: _nowUserMs };
+      state.order = { qty: 0, codes: [], stage: 'idle', catalogSent: true, pageId: pageId || LAST_PAGE_ID, capiSent: false, lineSent: false, reviewFollowupSent: false, remoteImagesSent: false, declined: false, paidAmount: 0, slipVerified: false, skipReviewFollowup: false, ruffleQty: 0, dressQty: 0, isClaimCase: false, claimActiveAt: 0, parcelReturned: false, parcelReturnedAt: 0, lastUnverifiedSlipAt: 0, colorNote: '', noDupColor: false, excludeColors: [], trackingNumber: '', courier: '', trackingOldPhone: '', pendingNewTrackingPhone: '', lastUserMsgAt: _nowUserMs };
       await sendText(senderId, 'ล้างความจำแล้วจ้า เริ่มใหม่นะจ้ะคุณพี่😘');
       await sendWelcomeSequence(senderId);
       state.history.push({ role: 'user', text: _rawText }, { role: 'model', text: '[เริ่มใหม่ - ส่งรูปใหม่ทั้งหมด ' + IMAGE_ORDER.length + ' รูป + โปรโมชั่น 3 ก้อน]' });
@@ -4897,6 +5084,16 @@ async function processChatBatch(senderId, items){
       await sendText(senderId, replyShort);
       return;
     } else {
+      order.skipReviewFollowup = true;
+      order.lastUnverifiedSlipAt = Date.now();
+      clearReadFollowup(senderId);
+      if(combinedText && isReceivedOrderFeedback(combinedText)){
+        const recvSlipReply = getReceivedOrderReply(combinedText);
+        history.push({ role: 'user', text: '[ส่งสลิปโอนเงิน] ' + combinedText }, { role: 'model', text: '[ลูกค้าแจ้งได้รับสินค้าแล้วพร้อมสลิป] ' + recvSlipReply });
+        await saveState(senderId, state);
+        await sendText(senderId, recvSlipReply);
+        return;
+      }
       const replyCheckSlip = 'ได้รับรูปสลิปแล้วจ้า รบกวนรอแอดมินตรวจสอบยอดสักครู่นะจ้ะ😘';
       history.push({ role: 'user', text: '[ส่งสลิปโอนเงิน รอตรวจสอบ]' }, { role: 'model', text: replyCheckSlip });
       await saveState(senderId, state);
@@ -4935,7 +5132,11 @@ async function processChatBatch(senderId, items){
       order.codes = [];
       order.colors = [];
       order.dressColors = [];
+      order.ruffleQty = 0;
+      order.dressQty = 0;
       order.krajomQty = 0;
+      order.isClaimCase = false;
+      order.claimActiveAt = 0;
       order.capiSent = false;
       order.lineSent = false;
       order.reviewFollowupSent = false;
@@ -5186,6 +5387,64 @@ async function processChatBatch(senderId, items){
   }
 
   // =========================================================================
+  // 5.85) เคสสินค้าตีกลับ / ส่งคืนขนส่งแล้ว / ปฏิเสธไม่รับของ -> เงียบไม่ตอบกลับ และไม่ส่งแจ้งกลุ่ม LINE
+  // =========================================================================
+  if(isReturnedOrRejectedParcelNotice(combinedText)){
+    order.skipReviewFollowup = true;
+    order.declined = true;
+    order.parcelReturned = true;
+    order.parcelReturnedAt = Date.now();
+    order.isClaimCase = false;
+    order.claimActiveAt = 0;
+    clearReadFollowup(senderId);
+    console.log('[RETURNED-PARCEL-SILENT] Ignored returned/rejected parcel notice sender=' + senderId + ' text=' + combinedText.slice(0, 100).replace(/\n/g, ' '));
+    history.push({ role: 'user', text: combinedText }, { role: 'model', text: '[สินค้าตีกลับ/ส่งคืนแล้ว - ไม่ตอบ]' });
+    await saveState(senderId, state, { silent: true });
+    return;
+  }
+  if(order.parcelReturned && order.parcelReturnedAt && (Date.now() - Number(order.parcelReturnedAt) < 24 * 60 * 60 * 1000)){
+    const _startsNewBuyAfterReturn = extractCodes(combinedText).length > 0 || !!extractQty(combinedText) || extractMultiStyleQty(combinedText).totalQty > 0 || isExplicitNewPurchaseDuringClaim(combinedText) || combinedLower.includes('สั่งใหม่');
+    if(_startsNewBuyAfterReturn){
+      order.parcelReturned = false;
+      order.parcelReturnedAt = 0;
+    } else if(!/[?？]|ไหม|มั้ย|มัย|เท่าไหร่|เท่าไร|คืนเงิน/.test(combinedLower)){
+      order.skipReviewFollowup = true;
+      clearReadFollowup(senderId);
+      console.log('[RETURNED-PARCEL-FOLLOWUP-SILENT] Ignored follow-up after parcel return sender=' + senderId + ' text=' + combinedText.slice(0, 100).replace(/\n/g, ' '));
+      history.push({ role: 'user', text: combinedText }, { role: 'model', text: '[หลังแจ้งตีกลับ/ส่งคืน - ไม่ตอบ]' });
+      await saveState(senderId, state, { silent: true });
+      return;
+    }
+  }
+
+  // =========================================================================
+  // 5.9) โหมดเคลม (แนวทางที่ 2): หลังแจ้งเคลมหรือหลังแอดมินส่ง ***เคลม ... End ภายใน 24 ชม.
+  //      หากลูกค้าขอเปลี่ยนแบบ/สี/จำนวนของเคลม -> ห้ามคิดเงินและห้ามขอที่อยู่ใหม่ ให้ตอบรับและแจ้งเข้ากลุ่ม LINE แทน!
+  // =========================================================================
+  if(isActiveClaimWindow(order)){
+    if(isExplicitNewPurchaseDuringClaim(combinedText)){
+      order.isClaimCase = false;
+      order.claimActiveAt = 0;
+    } else if(isClaimAdjustmentMessage(combinedText) && !isMissingItemComplaint(combinedText) && !isWrongOrDefectComplaint(combinedText)){
+      order.skipReviewFollowup = true;
+      order.isClaimCase = true;
+      order.claimActiveAt = Date.now();
+      clearReadFollowup(senderId);
+      await sendCanntAnswersToLineGroup(senderId, order, '[ลูกค้าแจ้งแก้รายการเคลม] ' + combinedText, pageId);
+      addTextBubble('claim_adjust', CLAIM_ADJUST_REPLY);
+      await flushBubbles('[โหมดเคลม - แจ้งแก้รายการเคลม] ' + CLAIM_ADJUST_REPLY);
+      return;
+    } else if(!isMissingItemComplaint(combinedText) && !isWrongOrDefectComplaint(combinedText) && !/[?？]|ไหม|มั้ย|มัย|กี่วัน|วันไหน|เมื่อไหร่|เมื่อไร/.test(combinedLower) && (isSilentAfterDone(combinedText) || isPhoneConfirmYes(combinedText) || combinedLower.includes('ที่อยู่เดิม') || combinedLower.includes('ขอบคุณ'))){
+      order.skipReviewFollowup = true;
+      clearReadFollowup(senderId);
+      console.log('[CLAIM-SILENT-ACK] Ignored claim ack/thanks sender=' + senderId + ' text=' + combinedText.slice(0, 80).replace(/\n/g, ' '));
+      history.push({ role: 'user', text: combinedText }, { role: 'model', text: '[โหมดเคลม - ลูกค้ายืนยัน/ขอบคุณ ไม่ตอบแทรกแอดมิน]' });
+      await saveState(senderId, state, { silent: true });
+      return;
+    }
+  }
+
+  // =========================================================================
   // 6) เช็คข้อความหลังสรุปงานเสร็จแล้ว (ข้อ 41: ส่งที่อยู่ซ้ำ / ข้อ 36: สั่งเพิ่มหลังสรุป / ข้อ 88: ยกเลิก)
   // =========================================================================
   if(order.stage === 'done'){
@@ -5208,7 +5467,8 @@ async function processChatBatch(senderId, items){
       return;
     }
     // ข้อ 36: หลังสรุปงาน ลูกค้าพิมพ์ "สั่งอีก 10 ตัว" / "สั่งเพิ่ม" -> รวมกับออเดอร์เดิม (ถ้าภายใน 24 ชม.) หรือเปิดออเดอร์ใหม่พร้อมป้ายแจ้ง LINE
-    const addonQty = extractQty(combinedText);
+    const addonMulti = extractMultiStyleQty(combinedText);
+    const addonQty = addonMulti.styleCount >= 2 ? addonMulti.totalQty : extractQty(combinedText);
     const addonCodes = extractCodes(combinedText, { keepDuplicates: true });
     if((isAddMore(combinedText) || combinedLower.includes('ส่งพร้อมกัน')) && (addonQty || addonCodes.length)){
       const within24h = order.doneAt && (Date.now() - order.doneAt < 24 * 60 * 60 * 1000);
@@ -5216,6 +5476,11 @@ async function processChatBatch(senderId, items){
         if(addonCodes.length){
           order.codes = (order.codes || []).concat(addonCodes);
           order.qty = (order.qty || 0) + addonCodes.length;
+        } else if(addonMulti.styleCount >= 2){
+          order.ruffleQty = (order.ruffleQty || 0) + addonMulti.ruffleQty;
+          order.dressQty = (order.dressQty || 0) + addonMulti.dressQty;
+          order.krajomQty = (order.krajomQty || 0) + addonMulti.krajomQty;
+          order.qty = (order.qty || 0) + addonMulti.totalQty;
         } else {
           order.qty = (order.qty || 0) + addonQty;
         }
@@ -5746,6 +6011,8 @@ async function processChatBatch(senderId, items){
   }
   async function handleClaimMatched(kind){
     order.skipReviewFollowup = true;
+    order.isClaimCase = true;
+    order.claimActiveAt = Date.now();
     order.stage = 'await_claim_evidence';
     clearReadFollowup(senderId);
     if(kind === 'MISSING'){
@@ -5832,7 +6099,7 @@ async function processChatBatch(senderId, items){
     const tr = msg.trim();
     const hasCodesHere = extractCodes(msg).length > 0;
     const hasColorsHere = extractColors(msg).length > 0;
-    const hasQtyHere = !!extractQty(msg);
+    const hasQtyHere = !!extractQty(msg) || extractMultiStyleQty(msg).totalQty > 0;
     const phonesHere = extractPhones(msg);
     const hasPhoneOrAddrHere = phonesHere.length > 0 || hasAddressMarker(msg) || !!getPhoneLengthIssue(msg);
     let matchedFaqInMsg = false;
@@ -5903,7 +6170,7 @@ async function processChatBatch(senderId, items){
     const implicitFirstWelcome = !sentTrackingInBatch && !sentTags.has('claim_missing') && !sentTags.has('claim_defect')
       && !order.skipReviewFollowup && !TRACKING_STAGES.includes(order.stage)
       && history.length === 0 && !isSingleLetterFirst && !hasCodesHere && !hasColorsHere && !hasQtyHere && !hasPhoneOrAddrHere
-      && !isFabricQuestion(msg) && !isSizeQuestion(msg) && !isPriceOrDetailQuestion(msg) && !isStockAvailabilityQuestion(msg) && !low.includes('กระโจม') && !low.includes('กะโจม');
+      && !isFabricQuestion(msg) && !isSizeQuestion(msg) && !isPriceOrDetailQuestion(msg) && !isStockAvailabilityQuestion(msg) && !isReceivedOrderFeedback(msg) && !isReturnedOrRejectedParcelNotice(msg) && !low.includes('กระโจม') && !low.includes('กะโจม');
     if(explicitWelcome || implicitFirstWelcome){
       // กันพลาด 100%: ถ้าไม่ใช่คำทัก/ขอดูรูปตรงๆ ให้เช็คกับ Gemini ก่อนว่าเป็นการแจ้งปัญหาสินค้าหรือการตามของหรือไม่
       if(!explicitWelcome && tr.length >= 5){
@@ -6389,6 +6656,17 @@ async function processChatBatch(senderId, items){
       history.push({ role: 'user', text: userText }, { role: 'model', text: needsRemotePics ? '[ส่งรูปพื้นที่ห่างไกล + เลขบัญชีโอนเงิน]' : '[ส่งเลขบัญชีโอนเงิน]' });
       await saveState(senderId, state);
       return;
+    } else if(isAlreadyTransferredNotice(userText)){
+      order.skipReviewFollowup = true;
+      clearReadFollowup(senderId);
+      const recentSlipSent = !!(order.lastUnverifiedSlipAt && (Date.now() - Number(order.lastUnverifiedSlipAt) < 24 * 60 * 60 * 1000));
+      const mentionsCourierPay = lower.includes('ขนส่ง') || lower.includes('พนักงาน') || lower.includes('ปลายทาง') || lower.includes('ส่งของ');
+      const replyAlreadyPaid = mentionsCourierPay
+        ? ('รับทราบจ้า ' + RECEIVED_THANK_YOU_REPLY)
+        : (recentSlipSent ? 'รับทราบจ้า รบกวนรอแอดมินตรวจสอบยอดสักครู่นะจ้ะ😘' : ASK_SLIP_REPLY);
+      history.push({ role: 'user', text: userText }, { role: 'model', text: '[ลูกค้าแจ้งโอนไปแล้ว] ' + replyAlreadyPaid });
+      await saveState(senderId, state);
+      return await sendText(senderId, replyAlreadyPaid);
     } else {
       const replyHasTransfer = 'มีโอนจ้า คุณพี่รับกี่ชุดดีจ้ะ เดี๋ยวทางร้านรวมยอดและส่งเลขบัญชีให้นะจ้ะ😘';
       history.push({ role: 'user', text: userText }, { role: 'model', text: replyHasTransfer });
@@ -6683,7 +6961,11 @@ async function processChatBatch(senderId, items){
       order.paidAmount = 0;
       order.payment = '';
       order.isLineUpdate = '';
+      order.ruffleQty = 0;
+      order.dressQty = 0;
       order.krajomQty = 0;
+      order.isClaimCase = false;
+      order.claimActiveAt = 0;
       order.dressColors = [];
       order.preferredType = '';
       order.colorNote = '';
@@ -6713,6 +6995,8 @@ async function processChatBatch(senderId, items){
       order.codes = codes;
       order.colors = [];
       order.dressColors = [];
+      order.ruffleQty = 0;
+      order.dressQty = 0;
       order.qty = order.codes.length + (order.krajomQty || 0);
     }
     order.awaitingMissingCodes = false;
@@ -6764,7 +7048,11 @@ async function processChatBatch(senderId, items){
       order.codes = [];
       order.colors = [];
       order.dressColors = [];
+      order.ruffleQty = 0;
+      order.dressQty = 0;
       order.krajomQty = 0;
+      order.isClaimCase = false;
+      order.claimActiveAt = 0;
       order.preferredType = '';
       order.colorNote = '';
       order.noDupColor = false;
@@ -6810,13 +7098,16 @@ async function processChatBatch(senderId, items){
   }
 
   // =========================================================================
-  // 11) สั่งซื้อด้วยจำนวนชุด (ข้อ 77, 82, 85, กระโจมอกจำนวนชุด)
+  // 11) สั่งซื้อด้วยจำนวนชุด (ข้อ 77, 82, 85, กระโจมอกจำนวนชุด + รองรับสั่งแยก 2-3 รุ่นในข้อความเดียว)
   // =========================================================================
-  const qty = extractQty(userText);
+  const multiStyleQ = extractMultiStyleQty(userText);
+  const qty = multiStyleQ.styleCount >= 2 ? multiStyleQ.totalQty : extractQty(userText);
   if(qty){
     const _wasDoneQ = (order.declined || order.stage === 'done' || order.stage === 'tracking_done' || order.stage === 'await_tracking_followup' || order.stage === 'await_claim_evidence' || order.stage === 'await_admin_reply');
     if(_wasDoneQ){
       order.skipReviewFollowup = false;
+      order.isClaimCase = false;
+      order.claimActiveAt = 0;
       order.trackingOldPhone = '';
       order.pendingNewTrackingPhone = '';
       order.capiSent = false;
@@ -6831,6 +7122,8 @@ async function processChatBatch(senderId, items){
       order.codes = [];
       order.colors = [];
       order.dressColors = [];
+      order.ruffleQty = 0;
+      order.dressQty = 0;
       order.krajomQty = 0;
       order.preferredType = '';
       order.colorNote = '';
@@ -6842,9 +7135,31 @@ async function processChatBatch(senderId, items){
     const _isKrajomQty = lower.includes('กระโจม') || lower.includes('กะโจม') || order.lastTopic === 'krajom';
     const _isDressQty = isSleevedDressStyle(userText);
     const _isRuffleQty = isSleevelessOrRuffleStyle(userText);
-    if(_isKrajomQty && !_isDressQty && !_isRuffleQty){
+    if(multiStyleQ.styleCount >= 2){
+      if(_isAddQty){
+        const _prevUnassigned = Math.max(0, (order.qty || 0) - (order.ruffleQty || 0) - (order.dressQty || 0) - (order.krajomQty || 0) - ((order.codes && order.codes.length) || 0) - ((order.colors && order.colors.length) || 0) - ((order.dressColors && order.dressColors.length) || 0));
+        if(_prevUnassigned > 0){
+          if(order.preferredType === 'ชุดเดรสคอกลมแขนสั้น') order.dressQty = (order.dressQty || 0) + _prevUnassigned;
+          else order.ruffleQty = (order.ruffleQty || 0) + _prevUnassigned;
+        }
+        order.ruffleQty = (order.ruffleQty || 0) + multiStyleQ.ruffleQty;
+        order.dressQty = (order.dressQty || 0) + multiStyleQ.dressQty;
+        order.krajomQty = (order.krajomQty || 0) + multiStyleQ.krajomQty;
+        order.qty = (order.qty || 0) + multiStyleQ.totalQty;
+      } else {
+        order.codes = [];
+        order.colors = [];
+        order.dressColors = [];
+        order.ruffleQty = multiStyleQ.ruffleQty;
+        order.dressQty = multiStyleQ.dressQty;
+        order.krajomQty = multiStyleQ.krajomQty;
+        order.qty = multiStyleQ.totalQty;
+      }
+      if(order.krajomQty > 0 && !order.krajomNote) order.krajomNote = 'คละสีสวยๆ';
+    } else if(_isKrajomQty && !_isDressQty && !_isRuffleQty){
       order.krajomQty = _isAddQty ? ((order.krajomQty || 0) + qty) : qty;
       order.krajomNote = order.krajomNote || 'คละสีสวยๆ';
+      if(!_isAddQty){ order.ruffleQty = 0; order.dressQty = 0; }
       order.qty = _isAddQty ? ((order.qty || 0) + qty) : qty;
     } else {
       if(_isDressQty) order.preferredType = 'ชุดเดรสคอกลมแขนสั้น';
@@ -6852,9 +7167,15 @@ async function processChatBatch(senderId, items){
       else if(!order.preferredType) order.preferredType = 'ชุดนอนแขนระบาย';
       const _prevQtyQ = order.qty || (order.codes && order.codes.length) || (order.colors && order.colors.length) || 0;
       if(_isAddQty && _prevQtyQ > 0){
+        if((order.ruffleQty || 0) > 0 || (order.dressQty || 0) > 0 || (order.krajomQty || 0) > 0){
+          if(_isDressQty) order.dressQty = (order.dressQty || 0) + qty;
+          else order.ruffleQty = (order.ruffleQty || 0) + qty;
+        }
         order.qty = _prevQtyQ + qty;
       } else {
         order.qty = qty;
+        order.ruffleQty = 0;
+        order.dressQty = 0;
         order.krajomQty = 0;
         if(order.codes && order.codes.length && !isReplaceOrder(userText)) order.qty = order.codes.length;
       }
@@ -6957,6 +7278,8 @@ async function processChatBatch(senderId, items){
     clearReadFollowup(senderId);
     const aiCompFb = hasComplaintHint(userText) ? await classifyComplaintWithGemini(userText) : 'OTHER';
     if(aiCompFb === 'MISSING' || aiCompFb === 'WRONG_DEFECT'){
+      order.isClaimCase = true;
+      order.claimActiveAt = Date.now();
       order.stage = 'await_claim_evidence';
       const b3 = aiCompFb === 'MISSING' ? CLAIM_MISSING_BUBBLE_3 : CLAIM_DEFECT_BUBBLE_3;
       await sendCanntAnswersToLineGroup(senderId, order, userText, pageId);
