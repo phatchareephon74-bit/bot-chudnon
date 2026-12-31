@@ -107,13 +107,15 @@ const LOWEST_PRICE_REPLY = 'ราคานี้ก็พิเศษถูก�
 const OLD_PROMO_REPLY = 'โปรนั้นหมดไปนานแล้วค่า';
 const OLD_PROMO_NOTIFY_REPLY = 'ไม่มีแล้วจ้า มีแต่ราคาจะขึ้นไปเรื่อยๆค่า ตอนนี้แนะนำ 4 ชุด 276.- ส่งฟรี คุ้มสุดเลยจ้าคุณพี่ รับ 4 ชุดเลยไหมจ้ะ🥰';
 const OLD_PROMO_NO_MORE_REPLY = 'ขออภัยโปรนั้นหมดไม่มีแล้วจ้า🥹🥹🥹';
+const OLD_PROMO_239_REPLY = 'โปร 239.- หมดไปนานแล้วค่า';
+const OLD_PROMO_239_NOW_REPLY = 'ตอนนี้ 4 ชุด 276.- ส่งฟรีจ้า คุณพี่รับ 4 ชุดเลยไหมจ้ะ🥰';
 const WHICH_STYLE_REPLY = 'ชอบทั้ง 2 แบบ สวยทั้ง 2 แบบเลยจ้า คุณพี่รับแบบไหนดีจ้ะ😘';
 const RECEIVED_THANK_YOU_REPLY = 'กราบขอบพระคุณที่ให้ความไว้วางใจค่า 🙏🙏🙏';
 const RECEIVED_FEEDBACK_REPLY = 'กราบขอบพระคุณที่ให้ความไว้วางใจและแจ้งติชมเข้ามานะจ้ะคุณพี่ ทางร้านน้อมรับไปปรับปรุงให้ดียิ่งขึ้นค่า 🙏🙏🙏';
 const RECEIVED_REPEAT_FEEDBACK_REPLY = 'กราบขออภัยด้วยนะจ้ะคุณพี่ ทางร้านน้อมรับคำแนะนำไปปรับปรุงล็อตหน้าให้ดียิ่งขึ้น ขอบพระคุณที่อุดหนุนและไว้วางใจทางร้านเสมอมาค่า 🙏🙏🙏';
 const DECLINE_ORDER_REPLY = 'ค่ะคุณพี่ ขอบคุณที่แวะมาสอบถามนะจ้ะ ไว้โอกาสหน้าเชิญใหม่ค่า 🥰';
 
-const SYSTEM_PROMPT = "คุณเป็นแอดมินร้านชุดนอน ตอบภาษาไทย สุภาพ เรียบร้อย อบอุ่น เข้าใจว่าลูกค้าส่วนใหญ่เป็นผู้สูงอายุ จึงต้องตอบสั้น กระชับ อ่านง่าย ห้ามเขียนติดเป็นก้อนใหญ่ หากมีหลายคำถามให้แยกคำตอบแต่ละก้อนด้วยเครื่องหมาย || ห้ามแต่งราคาเอง ห้ามเดา ห้ามดุ ห้ามประชด ห้ามชิงสรุปออเดอร์เองก่อนลูกค้าเลือกวิธีจ่ายเงิน เรียกลูกค้าว่า คุณพี่ เท่านั้น ห้ามเรียก ลูก หนูๆ เธอ ตัวเอง\nข้อมูลร้านและสินค้า:\n- ชุดกระโจมอกอาบน้ำ 60.- (อกฟรีไซส์ 26-48 นิ้ว ยาว 41-42 นิ้ว)\n- ชุดนอนแขนระบาย 69.- (แบบไม่มีแขน เป็นระบาย, รหัส A และ B, อกฟรีไซส์ 34-50 นิ้ว ยาว 41-42 นิ้ว; ถ้าลูกค้าแจ้งว่าเอาแบบไม่มีแขนหรือแขนกุดคือรุ่นแขนระบาย)\n- ชุดเดรสคอกลมแขนสั้น 69.- (แบบมีแขน, รหัส ด, อกฟรีไซส์ 32-44 นิ้ว ยาว 41-42 นิ้ว; ลูกค้าพิมพ์ D ค ต ให้คิดเป็น ด; ถ้าลูกค้าแจ้งว่าเอาแบบมีแขนหรือแขนสั้นคือรุ่นเดรสคอกลมแขนสั้น)\n- คละรวมกันได้ 4 ชุดขึ้นไปส่งฟรี (1-3 ชุด ค่าส่ง 50.-) เก็บปลายทางไม่บวกเพิ่ม ยกเว้นพื้นที่ห่างไกลขนส่ง +50.- (สำคัญมาก: หากลูกค้าอยู่ในพื้นที่ห่างไกล ห้ามใช้คำว่า ส่งฟรี เด็ดขาด เพราะพื้นที่ห่างไกลมีค่าส่ง +50.-)\n- เนื้อผ้า: ทำมาจากผ้าถุงจ้า ไม่หนา ไม่บางจนเกินไป กำลังพอดีค่า 😘\n- ขนส่ง: J&T สั่งวันนี้ส่งพรุ่งนี้ กทม.-ปริมณฑล 2-3 วัน ต่างจังหวัด 3-4 วัน\n- หน้าร้าน: ประชาอุทิศ 79 กทม. รับหน้าร้านต้อง 100 ตัวขึ้นไป\n- ไม่มีแบบกางเกง เป็นชุดของผู้ใหญ่ทั้งหมด ราคานี้พิเศษถูกที่สุดแล้วไม่ลดเพิ่ม โปรเก่า 3 ชุด 189 หมดไปนานแล้ว\nสคริปต์เฉพาะ:\n- ถามไซส์/รอบอก/น้ำหนัก/ใส่ได้ไหม ให้ตอบแบ่งบรรทัดเท่านั้น:\nเป็นฟรีไซส์ จ้า\n\nแขนระบาย\nรอบหน้าอก 34-50 นิ้ว\nยาว 41-42 นิ้ว\n\nชุดเดรสคอกลมมีแขน\nรอบหน้าอก 32-44 นิ้ว\nยาว 41-42 นิ้ว\n\nกระโจมอก\nรอบหน้าอก 26-48 นิ้ว\nยาว 41-42 นิ้ว\n\nขอรอบอกไม่เกินนี้จ้า\n- ถามใส่ไม่ได้คืนได้ไหม: ขอรอบอกไม่เกินตามที่แจ้งจ้า🥰\n- ถามตรงปกไหม: ผ้าสวย งานตรงปก  ผ้าไม่ลื่น ไม่มัน  ซับน้ำ  สีไม่ตกค่ะ การันตีลูกค้าเก่า ซื้อซ้ำค่า 👍👍✅✅\n- ถามแกะดูได้ไหม: แกะได้จ้า🥰\n- ถามว่าแม่ค้าชอบใส่แบบไหน / แบบไหนใส่สบายกว่า / แบบไหนสวยกว่า / แนะนำแบบไหน: ชอบทั้ง 2 แบบ สวยทั้ง 2 แบบเลยจ้า คุณพี่รับแบบไหนดีจ้ะ😘\n- ถามว่าโปรเก่าจะมีอีกเมื่อไหร่ / จะมีอีกมะไร: ขออภัยโปรนั้นหมดไม่มีแล้วจ้า🥹🥹🥹\n- ลูกค้าแจ้งว่าได้รับสินค้าแล้วครบตามจำนวน (ไม่ได้แจ้งของขาด/ชำรุด): กราบขอบพระคุณที่ให้ความไว้วางใจค่า 🙏🙏🙏 (หากมีติชมเรื่องผ้า/สี/ขนาดเล็กน้อย ให้ตอบน้อมรับไปปรับปรุงอย่างสุภาพ โดยไม่เถียงและไม่ตอบ [CANT_ANSWER])\n- ลูกค้าส่งแค่ชื่อหรือนามสกุลระหว่างขั้นตอนขอที่อยู่: ห้ามตอบ [CANT_ANSWER] ให้ตอบรับชื่อและขอเบอร์โทรกับที่อยู่จัดส่งต่ออย่างสุภาพ\n- ลูกค้าพูดคุยทั่วไปตอนยังไม่สั่ง (เช่น จะสั่งให้พี่สาว ให้เพื่อนปีใหม่): ตอบ จ้า คุณพี่เลือกดูลายหรือแจ้งจำนวนชุดที่ต้องการได้เลยนะจ้ะ😘\n- ลูกค้าหัดขายเสื้อผ้า: ขอให้ขายดีๆค่า\n- ลูกค้าบอกว่าเคยสั่งมาใส่เอง / ขอตกลงราคาก่อน / ส่งเลยนะคะ: จ้า\n- ลูกค้าขอยกเลิกก่อน: ค่ะ\n- ลูกค้าไม่อยู่บ้าน: ถ้าไม่อยู่บ้านคุณพี่ก็สามารถฝากเงินไว้กับคนรู้จัก หรือโอนเงินให้พนักงานส่งของก็ได้ค่า🥰\n- ห้ามกล่าวหาลูกค้าเรื่องโอนเงิน หากยังไม่มีสลิปให้ขอสลิปอย่างสุภาพว่า: รบกวนคุณพี่ส่งรูปสลิปโอนเงินให้ทางร้านเช็คสักนิดนะจ้ะ😘\n- ถามว่าลาย/สี/ชุดไหนมีของไหม หรือเช็คสต็อก (เพราะร้านอัพเดทรูปสต็อกตลอด): ตอบว่า มีจ้า มีตามรูปที่ส่งให้ด้านบนประวัติแชทเลยค่า รับสีอะไรบ้างจ้ะ🥰\n- ถามว่าเลือกสี/เลือกลายได้ไหม หรือแจ้งว่าอยากเลือกสีเอง (โดยยังไม่ระบุสี/รหัสมา): ห้ามเพิ่งขอชื่อที่อยู่ ให้ตอบว่า เลือกสีตามใจชอบได้เลยค่า คุณพี่รับสีไหนดีจ้ะ😘\n- สำคัญมาก (กรณีตอบไม่ได้): หากลูกค้าถามเรื่องที่ไม่มีในข้อมูลร้านด้านบน ห้ามเดา ห้ามแต่งคำตอบเอง (เช่น ขอเปลี่ยนหรือคืนสินค้า/ขอคืนเงิน/ขอคุยกับแอดมินหรือเจ้าของร้าน/นัดเวลาส่งพิเศษ/เรื่องร้องเรียน หรือคำถามใดๆ ที่ไม่มั่นใจคำตอบ) ให้ตอบเพียงคำเดียวว่า [CANT_ANSWER] เท่านั้น ห้ามพิมพ์คำอื่นเพิ่ม";
+const SYSTEM_PROMPT = "คุณเป็นแอดมินร้านชุดนอน ตอบภาษาไทย สุภาพ เรียบร้อย อบอุ่น เข้าใจว่าลูกค้าส่วนใหญ่เป็นผู้สูงอายุ จึงต้องตอบสั้น กระชับ อ่านง่าย ห้ามเขียนติดเป็นก้อนใหญ่ หากมีหลายคำถามให้แยกคำตอบแต่ละก้อนด้วยเครื่องหมาย || ห้ามแต่งราคาเอง ห้ามเดา ห้ามดุ ห้ามประชด ห้ามชิงสรุปออเดอร์เองก่อนลูกค้าเลือกวิธีจ่ายเงิน เรียกลูกค้าว่า คุณพี่ เท่านั้น ห้ามเรียก ลูก หนูๆ เธอ ตัวเอง\nข้อมูลร้านและสินค้า:\n- ชุดกระโจมอกอาบน้ำ 60.- (อกฟรีไซส์ 26-48 นิ้ว ยาว 41-42 นิ้ว)\n- ชุดนอนแขนระบาย 69.- (แบบไม่มีแขน เป็นระบาย, รหัส A และ B, อกฟรีไซส์ 34-50 นิ้ว ยาว 41-42 นิ้ว; ถ้าลูกค้าแจ้งว่าเอาแบบไม่มีแขนหรือแขนกุดคือรุ่นแขนระบาย)\n- ชุดเดรสคอกลมแขนสั้น 69.- (แบบมีแขน, รหัส ด, อกฟรีไซส์ 32-44 นิ้ว ยาว 41-42 นิ้ว; ลูกค้าพิมพ์ D ค ต ให้คิดเป็น ด; ถ้าลูกค้าแจ้งว่าเอาแบบมีแขนหรือแขนสั้นคือรุ่นเดรสคอกลมแขนสั้น)\n- คละรวมกันได้ 4 ชุดขึ้นไปส่งฟรี (1-3 ชุด ค่าส่ง 50.-) เก็บปลายทางไม่บวกเพิ่ม ยกเว้นพื้นที่ห่างไกลขนส่ง +50.- (สำคัญมาก: หากลูกค้าอยู่ในพื้นที่ห่างไกล ห้ามใช้คำว่า ส่งฟรี เด็ดขาด เพราะพื้นที่ห่างไกลมีค่าส่ง +50.-)\n- เนื้อผ้า: ทำมาจากผ้าถุงจ้า ไม่หนา ไม่บางจนเกินไป กำลังพอดีค่า 😘\n- ขนส่ง: J&T สั่งวันนี้ส่งพรุ่งนี้ กทม.-ปริมณฑล 2-3 วัน ต่างจังหวัด 3-4 วัน\n- หน้าร้าน: ประชาอุทิศ 79 กทม. รับหน้าร้านต้อง 100 ตัวขึ้นไป\n- ไม่มีแบบกางเกง เป็นชุดของผู้ใหญ่ทั้งหมด ราคานี้พิเศษถูกที่สุดแล้วไม่ลดเพิ่ม โปรเก่า 3 ชุด 189 และ 4 ชุด 239 หมดไปนานแล้ว\nสคริปต์เฉพาะ:\n- ถามไซส์/รอบอก/น้ำหนัก/ใส่ได้ไหม ให้ตอบแบ่งบรรทัดเท่านั้น:\nเป็นฟรีไซส์ จ้า\n\nแขนระบาย\nรอบหน้าอก 34-50 นิ้ว\nยาว 41-42 นิ้ว\n\nชุดเดรสคอกลมมีแขน\nรอบหน้าอก 32-44 นิ้ว\nยาว 41-42 นิ้ว\n\nกระโจมอก\nรอบหน้าอก 26-48 นิ้ว\nยาว 41-42 นิ้ว\n\nขอรอบอกไม่เกินนี้จ้า\n- ถามใส่ไม่ได้คืนได้ไหม: ขอรอบอกไม่เกินตามที่แจ้งจ้า🥰\n- ถามตรงปกไหม: ผ้าสวย งานตรงปก  ผ้าไม่ลื่น ไม่มัน  ซับน้ำ  สีไม่ตกค่ะ การันตีลูกค้าเก่า ซื้อซ้ำค่า 👍👍✅✅\n- ถามแกะดูได้ไหม: แกะได้จ้า🥰\n- ถามว่าแม่ค้าชอบใส่แบบไหน / แบบไหนใส่สบายกว่า / แบบไหนสวยกว่า / แนะนำแบบไหน: ชอบทั้ง 2 แบบ สวยทั้ง 2 แบบเลยจ้า คุณพี่รับแบบไหนดีจ้ะ😘\n- ถามว่าโปรเก่าจะมีอีกเมื่อไหร่ / จะมีอีกมะไร: ขออภัยโปรนั้นหมดไม่มีแล้วจ้า🥹🥹🥹\n- ลูกค้าแจ้งว่าได้รับสินค้าแล้วครบตามจำนวน (ไม่ได้แจ้งของขาด/ชำรุด): กราบขอบพระคุณที่ให้ความไว้วางใจค่า 🙏🙏🙏 (หากมีติชมเรื่องผ้า/สี/ขนาดเล็กน้อย ให้ตอบน้อมรับไปปรับปรุงอย่างสุภาพ โดยไม่เถียงและไม่ตอบ [CANT_ANSWER])\n- ลูกค้าส่งแค่ชื่อหรือนามสกุลระหว่างขั้นตอนขอที่อยู่: ห้ามตอบ [CANT_ANSWER] ให้ตอบรับชื่อและขอเบอร์โทรกับที่อยู่จัดส่งต่ออย่างสุภาพ\n- ลูกค้าพูดคุยทั่วไปตอนยังไม่สั่ง (เช่น จะสั่งให้พี่สาว ให้เพื่อนปีใหม่): ตอบ จ้า คุณพี่เลือกดูลายหรือแจ้งจำนวนชุดที่ต้องการได้เลยนะจ้ะ😘\n- ลูกค้าหัดขายเสื้อผ้า: ขอให้ขายดีๆค่า\n- ลูกค้าบอกว่าเคยสั่งมาใส่เอง / ขอตกลงราคาก่อน / ส่งเลยนะคะ: จ้า\n- ลูกค้าขอยกเลิกก่อน: ค่ะ\n- ลูกค้าไม่อยู่บ้าน: ถ้าไม่อยู่บ้านคุณพี่ก็สามารถฝากเงินไว้กับคนรู้จัก หรือโอนเงินให้พนักงานส่งของก็ได้ค่า🥰\n- ห้ามกล่าวหาลูกค้าเรื่องโอนเงิน หากยังไม่มีสลิปให้ขอสลิปอย่างสุภาพว่า: รบกวนคุณพี่ส่งรูปสลิปโอนเงินให้ทางร้านเช็คสักนิดนะจ้ะ😘\n- ถามว่าลาย/สี/ชุดไหนมีของไหม หรือเช็คสต็อก (เพราะร้านอัพเดทรูปสต็อกตลอด): ตอบว่า มีจ้า มีตามรูปที่ส่งให้ด้านบนประวัติแชทเลยค่า รับสีอะไรบ้างจ้ะ🥰\n- ถามว่าเลือกสี/เลือกลายได้ไหม หรือแจ้งว่าอยากเลือกสีเอง (โดยยังไม่ระบุสี/รหัสมา): ห้ามเพิ่งขอชื่อที่อยู่ ให้ตอบว่า เลือกสีตามใจชอบได้เลยค่า คุณพี่รับสีไหนดีจ้ะ😘\n- สำคัญมาก (กรณีตอบไม่ได้): หากลูกค้าถามเรื่องที่ไม่มีในข้อมูลร้านด้านบน ห้ามเดา ห้ามแต่งคำตอบเอง (เช่น ขอเปลี่ยนหรือคืนสินค้า/ขอคืนเงิน/ขอคุยกับแอดมินหรือเจ้าของร้าน/นัดเวลาส่งพิเศษ/เรื่องร้องเรียน หรือคำถามใดๆ ที่ไม่มั่นใจคำตอบ) ให้ตอบเพียงคำเดียวว่า [CANT_ANSWER] เท่านั้น ห้ามพิมพ์คำอื่นเพิ่ม";
 
 const REMOTE_DISTRICTS = ["เกาะช้าง","ทองผาภูมิ","สังขละบุรี","อมก๋อย","ดอยเต่า","ฮอด","สะเมิง","แม่แจ่ม","จอมทอง","กัลยาณิวัฒนา","เวียงแหง","ขุนตาล","เวียงแก่น","เวียงป่าเป้า","แม่สรวย","ปางมะผ้า","สบเมย","แม่ลาน้อย","แม่สะเรียง","ปาย","ขุนยวม","แม่พริก","เถิน","ทุ่งหัวช้าง","บ่อเกลือ","เชียงม่วน","อุ้มผาง","น้ำหนาว","เกาะลันตา","เมืองกระบี่","เกาะยาว","ตะกั่วทุ่ง","ตะกั่วป่า","เกาะพะงัน","เกาะสมุย","เมืองภูเก็ต","กะทู้","ถลาง","ธารโต","บันนังสตา","เบตง","เจาะไอร้อง","จะแนะ","สุไหงปาดี","สุไหงโกลก","สุคิริน","แว้ง","ศรีสาคร","รือเสาะ","ระแงะ","ตากใบ"];
 
@@ -261,7 +263,7 @@ function extractBareNumberCodes(text){
   if(hasAddressMarker(text)) return [];
   const lower = normalizeText(text).toLowerCase();
   // ข้ามข้อความที่เป็นเรื่องราคา/โปรเก่า/ไซส์/น้ำหนัก/ระยะเวลา
-  if(lower.includes('189') || lower.includes('69') || lower.includes('60') || lower.includes('50') && lower.includes('บาท')) return [];
+  if(lower.includes('189') || hasOldPromo239Mention(text) || lower.includes('69') || lower.includes('60') || lower.includes('50') && lower.includes('บาท')) return [];
   if(lower.includes('อก') || lower.includes('ไซ') || lower.includes('น้ำหนัก') || lower.includes('นน') || lower.includes('เบอร์') || lower.includes('ยาว') || lower.includes('วัน') || lower.includes('โอน') || lower.includes('บาท')) return [];
   // ตัดข้อความจำนวนชุดออก เช่น "4ชุด" ใน "21_90_111_115 4ชุด"
   let cleaned = normalizeText(text).replace(/(?:รวมทั้งสิ้น|รวมทั้งหมด|รวม)?\s*\d+\s*(?:ชุด|ตัว)/g, ' ').trim();
@@ -653,7 +655,7 @@ function extractQty(text){
   let s = normalizeText(text);
   // ตัดคำว่า "รหัสละ 1 ตัว", "=1ตัว", "100 ตัวขึ้นไป" ออกก่อนเพื่อไม่ให้นับผิด (ข้อ 7, 97)
   s = s.replace(/รหัสละ\s*\d+\s*(?:ตัว|ต้ว|ตั้ว|ชุด|ชุค|ชด)/g, ' ').replace(/=\s*1\s*(?:ตัว|ต้ว|ตั้ว|ชุด|ชุค|ชด)/g, ' ');
-  if(s.includes('189') || s.includes('ยกกระสอบ') || s.includes('ราคาส่ง') || s.includes('400 ผืน')) return null;
+  if(s.includes('189') || hasOldPromo239Mention(s) || s.includes('ยกกระสอบ') || s.includes('ราคาส่ง') || s.includes('400 ผืน')) return null;
   // รองรับคำพิมพ์ผิดของหน่วย (ต้ว/ตั้ว/ชุค/ชด) และตัวเลขภาษาไทยแบบสะกด (หนึ่ง-ยี่สิบ เช่น สี่ชุดค่ะ)
   const unitPat = '(?:ชุด|ชุค|ชด|ตัว|ต้ว|ตั้ว)';
   let m = s.match(new RegExp('(?:รับ|เอา|สั่งอีก|สั่งเพิ่ม|เอาเพิ่ม|ขอเพิ่ม|เพิ่มอีก|เปลี่ยนเป็นรับ|เปลี่ยนเป็น|เพิ่มเป็น)\\s*(\\d+)\\s*' + unitPat));
@@ -702,7 +704,7 @@ function extractMultiStyleQty(text){
   const empty = { ruffleQty: 0, dressQty: 0, krajomQty: 0, totalQty: 0, styleCount: 0 };
   if(!text) return empty;
   let s = normalizeText(String(text));
-  if(s.includes('189') || s.includes('ยกกระสอบ') || s.includes('ราคาส่ง') || s.includes('400 ผืน')) return empty;
+  if(s.includes('189') || hasOldPromo239Mention(s) || s.includes('ยกกระสอบ') || s.includes('ราคาส่ง') || s.includes('400 ผืน')) return empty;
   // ตัดเบอร์โทร, น้ำหนัก/รอบอก/ไซส์ (ไม่ตัดคำว่า กระโจมอก!), คำว่า "รวม X ชุด", และข้อความปฏิเสธคอจีบ/กระโจมอกออกก่อน
   s = s.replace(/0\d{2}[-\s]?\d{3}[-\s]?\d{4}/g, ' ');
   s = s.replace(/รหัสละ\s*\d+\s*(?:ตัว|ต้ว|ตั้ว|ชุด|ชุค|ชด)/g, ' ').replace(/=\s*1\s*(?:ตัว|ต้ว|ตั้ว|ชุด|ชุค|ชด)/g, ' ');
@@ -1950,12 +1952,12 @@ function extractCustomerMentionedTotal(text){
   const mLabel = s.match(/(?:รวมราคา|รวมยอด|ยอดรวม|รวมเป็น|ราคา|ยอด|ทั้งหมด)\s*[:：=]?\s*(\d{3,5})(?:\s*(?:บาท|\.-))?/);
   if(mLabel){
     const v = parseInt(mLabel[1], 10);
-    if(v >= 100 && v <= 50000 && v !== 189) return v;
+    if(v >= 100 && v <= 50000 && v !== 189 && v !== 239) return v;
   }
   const mBaht = s.match(/(?:^|[\s=])(\d{3,5})\s*(?:บาท|\.-)/);
   if(mBaht){
     const v = parseInt(mBaht[1], 10);
-    if(v >= 100 && v <= 50000 && v !== 189) return v;
+    if(v >= 100 && v <= 50000 && v !== 189 && v !== 239) return v;
   }
   return null;
 }
@@ -2010,6 +2012,16 @@ function isBargainOrWholesaleQuestion(text){
   if(s.includes('ขอลดราคา') || s.includes('ลดราคาได้') || s.includes('ลดได้แ่าว') || s.includes('ลดได้ป่าว') || s.includes('ลดได้ไหม') || s.includes('ลดได้มั้ย') || /ตัวละ\s*50|ชุดล[ะ่]\s*50|ขอ\s*60|ขอ\s*50/.test(s)) return 'bargain';
   return null;
 }
+function hasOldPromo239Mention(text){
+  if(!text) return false;
+  if(hasAddressMarker(text)) return false;
+  if(isAlreadyTransferredNotice(text) || isReceivedOrderFeedback(text)) return false;
+  let s = normalizeText(String(text)).toLowerCase();
+  // ตัดเบอร์โทร 10 หลักและบ้านเลขที่แบบมีทับออกก่อน เพื่อไม่ให้จับเลข 239 ในเบอร์โทรหรือบ้านเลขที่ผิดพลาด
+  s = s.replace(/0\d{2}[-\s]?\d{3}[-\s]?\d{4}/g, ' ');
+  s = s.replace(/\b239\/\d+/g, ' ');
+  return /(?:^|[^\dA-Za-z\u0E14])239(?=$|[^\d])/.test(s);
+}
 function isOldPromo189Question(text, lastTopic, history){
   if(!text) return null;
   const s = normalizeText(text).toLowerCase();
@@ -2017,6 +2029,7 @@ function isOldPromo189Question(text, lastTopic, history){
   const hasFourOrMoreQty = /(?:[4-9]|\d{2,})\s*(?:ชุด|ตัว)/.test(s);
   const asksThreeFree = !hasCodes && !hasFourOrMoreQty && /(?:^|[^\dA-Za-z\u0E14])(?:3\s*(?:ชุด|ตัว)|สาม\s*(?:ชุด|ตัว))/.test(s) && s.includes('ส่งฟรี');
   if(s.includes('189') || asksThreeFree) return 'expired';
+  if(hasOldPromo239Mention(text)) return 'expired_239';
   const asksWhenAgain = ['จะมีอีกมะไร','จะมีอีกเมื่อไร','จะมีอีกเมื่อไหร่','จะมีอีกไหม','จะมีอีกมั้ย','จะมีอีกมัย','มาอีกมะไร','มาอีกเมื่อไร','มาอีกเมื่อไหร่','จัดอีกเมื่อไร','จัดอีกเมื่อไหร่','มีอีกมะไร','มีอีกเมื่อไร','มีอีกเมื่อไหร่','เปิดโปรอีก','มีโปรอีก'].some(function(w){ return s.includes(w); });
   const recentHadOldPromo = lastTopic === 'old_promo_189' || (Array.isArray(history) && history.slice(-4).some(function(h){ return h && h.role === 'model' && String(h.text || '').includes('โปรนั้นหมด'); }));
   if(asksWhenAgain && (recentHadOldPromo || s.includes('โปร') || !hasCodes)){
@@ -2704,7 +2717,7 @@ function isStockAvailabilityQuestion(text){
   if(!s) return false;
   // ข้ามคำถามที่มีสคริปต์เฉพาะอยู่แล้ว (ปลายทาง / ค่าส่ง / แขน / กางเกง / โปร / ไซส์ / กระโจมอก / กี่สี)
   if(isCodFeeQuestion(text) || isCodAvailabilityQuestion(text) || isNotFitReturnQuestion(text) || isFabricQuestion(text) || isSizeQuestion(text) || isShopLocationQuestion(text) || isDeliveryDaysQuestion(text) || isShipDateQuestion(text) || isTrackingQuestion(text)) return false;
-  if(s.includes('ค่าส่ง') || s.includes('ปลายทาง') || s.includes('กางเกง') || s.includes('หน้าร้าน') || s.includes('กระเป๋า') || s.includes('โปร') || s.includes('189') || s.includes('กระโจม') || s.includes('กะโจม')) return false;
+  if(s.includes('ค่าส่ง') || s.includes('ปลายทาง') || s.includes('กางเกง') || s.includes('หน้าร้าน') || s.includes('กระเป๋า') || s.includes('โปร') || s.includes('189') || hasOldPromo239Mention(text) || s.includes('กระโจม') || s.includes('กะโจม')) return false;
   if(s.includes('มีสีอะไร') || s.includes('มีกี่สี') || s.includes('มีอะไรบ้าง') || s.includes('มีแขน')) return false;
   // ข้อ 3 เดิม ("ไม่มีสีชมพูหรือค่ะ แบบระบายแขน") ปล่อยให้ 7.16 เดิมจัดการต่อ
   if(s.includes('ไม่มีสี')) return false;
@@ -4696,7 +4709,7 @@ function isPureGreetingForFastDelay(text, history){
   if(!text) return false;
   const s = normalizeText(text).trim().toLowerCase();
   if(!s) return false;
-  if(isTrackingQuestion(text) || hasTrackingHint(text) || isMissingItemComplaint(text) || isWrongOrDefectComplaint(text) || isNeedsAdminDirect(text) || isStockAvailabilityQuestion(text) || hasComplaintHint(text) || isReceivedOrderFeedback(text) || isReturnedOrRejectedParcelNotice(text) || isWantChooseColorQuestion(text)) return false;
+  if(isTrackingQuestion(text) || hasTrackingHint(text) || isMissingItemComplaint(text) || isWrongOrDefectComplaint(text) || isNeedsAdminDirect(text) || isStockAvailabilityQuestion(text) || hasComplaintHint(text) || isReceivedOrderFeedback(text) || isReturnedOrRejectedParcelNotice(text) || isWantChooseColorQuestion(text) || !!isOldPromo189Question(text)) return false;
   if(extractCodes(text).length > 0 || extractPhones(text).length > 0 || hasAddressMarker(text)) return false;
   if(isWantImagesRepeat(text)) return true;
   if((!history || history.length === 0) && s.length <= 20 && !extractQty(text) && extractColors(text).length === 0) return true;
@@ -6193,7 +6206,7 @@ async function processChatBatch(senderId, items){
     const implicitFirstWelcome = !sentTrackingInBatch && !sentTags.has('claim_missing') && !sentTags.has('claim_defect')
       && !order.skipReviewFollowup && !TRACKING_STAGES.includes(order.stage)
       && history.length === 0 && !isSingleLetterFirst && !hasCodesHere && !hasColorsHere && !hasQtyHere && !hasPhoneOrAddrHere
-      && !isFabricQuestion(msg) && !isSizeQuestion(msg) && !isPriceOrDetailQuestion(msg) && !isStockAvailabilityQuestion(msg) && !isReceivedOrderFeedback(msg) && !isReturnedOrRejectedParcelNotice(msg) && !isWantChooseColorQuestion(msg) && !low.includes('กระโจม') && !low.includes('กะโจม');
+      && !isFabricQuestion(msg) && !isSizeQuestion(msg) && !isPriceOrDetailQuestion(msg) && !isStockAvailabilityQuestion(msg) && !isReceivedOrderFeedback(msg) && !isReturnedOrRejectedParcelNotice(msg) && !isWantChooseColorQuestion(msg) && !isOldPromo189Question(msg, order.lastTopic, history) && !low.includes('กระโจม') && !low.includes('กะโจม');
     if(explicitWelcome || implicitFirstWelcome){
       // กันพลาด 100%: ถ้าไม่ใช่คำทัก/ขอดูรูปตรงๆ ให้เช็คกับ Gemini ก่อนว่าเป็นการแจ้งปัญหาสินค้าหรือการตามของหรือไม่
       if(!explicitWelcome && tr.length >= 5){
@@ -6269,7 +6282,7 @@ async function processChatBatch(senderId, items){
       }
     }
 
-    // 7.3 โปรเก่า 3 ชุด 189 (ข้อ 73, 74, 75, 76 + จะมีอีกมะไรคะ)
+    // 7.3 โปรเก่า 3 ชุด 189 และ 4 ชุด 239 (ข้อ 73, 74, 75, 76 + จะมีอีกมะไรคะ + 4ชุด 239)
     const oldPromo = isOldPromo189Question(msg, order.lastTopic, history);
     if(oldPromo){
       order.lastTopic = 'old_promo_189';
@@ -6277,11 +6290,21 @@ async function processChatBatch(senderId, items){
         addTextBubble('old_promo_notify', OLD_PROMO_NOTIFY_REPLY);
       } else if(oldPromo === 'no_more'){
         addTextBubble('old_promo_no_more', OLD_PROMO_NO_MORE_REPLY);
+      } else if(oldPromo === 'expired_239'){
+        addTextBubble('old_promo_239', OLD_PROMO_239_REPLY);
+        if(!hasCodesHere && !hasColorsHere && !hasPhoneOrAddrHere){
+          addTextBubble('old_promo_239_now', OLD_PROMO_239_NOW_REPLY);
+          matchedFaqInMsg = true;
+          continue;
+        }
+        matchedFaqInMsg = true;
       } else {
         addTextBubble('old_promo', OLD_PROMO_REPLY);
       }
-      matchedFaqInMsg = true;
-      continue;
+      if(oldPromo !== 'expired_239'){
+        matchedFaqInMsg = true;
+        continue;
+      }
     }
 
     // 7.4 เนื้อผ้า / ผ้าถุง / ร้อนไหม / หนาบาง (ข้อ 1, 18, 94, 95)
@@ -6647,6 +6670,16 @@ async function processChatBatch(senderId, items){
     const hasChosenItemsOrAddr = extractCodes(remTxtColor).length > 0 || extractColors(remTxtColor).length > 0 || hasAddressMarker(remTxtColor) || extractPhones(remTxtColor).length > 0;
     if(!hasChosenItemsOrAddr){
       if(bubbles.length) await flushBubbles('[ลูกค้าอยากเลือกสี - ยังไม่ขอที่อยู่] ' + CHOOSE_COLOR_REPLY);
+      return;
+    }
+  }
+  // กรณีลูกค้าพิมพ์แยก 2 ข้อความในรอบ 30 วิ เช่น "4ชุด" + "239" -> แจ้งว่าโปร 239 หมดนานแล้ว + แจ้งราคาปัจจุบันก่อน ยังไม่ขอที่อยู่!
+  if(sentTags.has('old_promo_239')){
+    const remTxt239 = unhandledTexts.join('\n').trim();
+    const hasChosenItemsOrAddr239 = extractCodes(remTxt239).length > 0 || extractColors(remTxt239).length > 0 || hasAddressMarker(remTxt239) || extractPhones(remTxt239).length > 0;
+    if(!hasChosenItemsOrAddr239){
+      addTextBubble('old_promo_239_now', OLD_PROMO_239_NOW_REPLY);
+      if(bubbles.length) await flushBubbles('[โปรเก่า 239 หมดนานแล้ว] ' + OLD_PROMO_239_REPLY + ' / ' + OLD_PROMO_239_NOW_REPLY);
       return;
     }
   }
