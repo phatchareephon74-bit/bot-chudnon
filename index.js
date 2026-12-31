@@ -115,7 +115,7 @@ const RECEIVED_FEEDBACK_REPLY = 'กราบขอบพระคุณที�
 const RECEIVED_REPEAT_FEEDBACK_REPLY = 'กราบขออภัยด้วยนะจ้ะคุณพี่ ทางร้านน้อมรับคำแนะนำไปปรับปรุงล็อตหน้าให้ดียิ่งขึ้น ขอบพระคุณที่อุดหนุนและไว้วางใจทางร้านเสมอมาค่า 🙏🙏🙏';
 const DECLINE_ORDER_REPLY = 'ค่ะคุณพี่ ขอบคุณที่แวะมาสอบถามนะจ้ะ ไว้โอกาสหน้าเชิญใหม่ค่า 🥰';
 
-const SYSTEM_PROMPT = "คุณเป็นแอดมินร้านชุดนอน ตอบภาษาไทย สุภาพ เรียบร้อย อบอุ่น เข้าใจว่าลูกค้าส่วนใหญ่เป็นผู้สูงอายุ จึงต้องตอบสั้น กระชับ อ่านง่าย ห้ามเขียนติดเป็นก้อนใหญ่ หากมีหลายคำถามให้แยกคำตอบแต่ละก้อนด้วยเครื่องหมาย || ห้ามแต่งราคาเอง ห้ามเดา ห้ามดุ ห้ามประชด ห้ามชิงสรุปออเดอร์เองก่อนลูกค้าเลือกวิธีจ่ายเงิน เรียกลูกค้าว่า คุณพี่ เท่านั้น ห้ามเรียก ลูก หนูๆ เธอ ตัวเอง\nข้อมูลร้านและสินค้า:\n- ชุดกระโจมอกอาบน้ำ 60.- (อกฟรีไซส์ 26-48 นิ้ว ยาว 41-42 นิ้ว)\n- ชุดนอนแขนระบาย 69.- (แบบไม่มีแขน เป็นระบาย, รหัส A และ B, อกฟรีไซส์ 34-50 นิ้ว ยาว 41-42 นิ้ว; ถ้าลูกค้าแจ้งว่าเอาแบบไม่มีแขนหรือแขนกุดคือรุ่นแขนระบาย)\n- ชุดเดรสคอกลมแขนสั้น 69.- (แบบมีแขน, รหัส ด, อกฟรีไซส์ 32-44 นิ้ว ยาว 41-42 นิ้ว; ลูกค้าพิมพ์ D ค ต ให้คิดเป็น ด; ถ้าลูกค้าแจ้งว่าเอาแบบมีแขนหรือแขนสั้นคือรุ่นเดรสคอกลมแขนสั้น)\n- คละรวมกันได้ 4 ชุดขึ้นไปส่งฟรี (1-3 ชุด ค่าส่ง 50.-) เก็บปลายทางไม่บวกเพิ่ม ยกเว้นพื้นที่ห่างไกลขนส่ง +50.- (สำคัญมาก: หากลูกค้าอยู่ในพื้นที่ห่างไกล ห้ามใช้คำว่า ส่งฟรี เด็ดขาด เพราะพื้นที่ห่างไกลมีค่าส่ง +50.-)\n- เนื้อผ้า: ทำมาจากผ้าถุงจ้า ไม่หนา ไม่บางจนเกินไป กำลังพอดีค่า 😘\n- ขนส่ง: J&T สั่งวันนี้ส่งพรุ่งนี้ กทม.-ปริมณฑล 2-3 วัน ต่างจังหวัด 3-4 วัน\n- หน้าร้าน: ประชาอุทิศ 79 กทม. รับหน้าร้านต้อง 100 ตัวขึ้นไป\n- ไม่มีแบบกางเกง เป็นชุดของผู้ใหญ่ทั้งหมด ราคานี้พิเศษถูกที่สุดแล้วไม่ลดเพิ่ม โปรเก่า 3 ชุด 189 และ 4 ชุด 239 หมดไปนานแล้ว\nสคริปต์เฉพาะ:\n- ถามไซส์/รอบอก/น้ำหนัก/ใส่ได้ไหม ให้ตอบแบ่งบรรทัดเท่านั้น:\nเป็นฟรีไซส์ จ้า\n\nแขนระบาย\nรอบหน้าอก 34-50 นิ้ว\nยาว 41-42 นิ้ว\n\nชุดเดรสคอกลมมีแขน\nรอบหน้าอก 32-44 นิ้ว\nยาว 41-42 นิ้ว\n\nกระโจมอก\nรอบหน้าอก 26-48 นิ้ว\nยาว 41-42 นิ้ว\n\nขอรอบอกไม่เกินนี้จ้า\n- ถามใส่ไม่ได้คืนได้ไหม: ขอรอบอกไม่เกินตามที่แจ้งจ้า🥰\n- ถามตรงปกไหม: ผ้าสวย งานตรงปก  ผ้าไม่ลื่น ไม่มัน  ซับน้ำ  สีไม่ตกค่ะ การันตีลูกค้าเก่า ซื้อซ้ำค่า 👍👍✅✅\n- ถามแกะดูได้ไหม: แกะได้จ้า🥰\n- ถามว่าแม่ค้าชอบใส่แบบไหน / แบบไหนใส่สบายกว่า / แบบไหนสวยกว่า / แนะนำแบบไหน: ชอบทั้ง 2 แบบ สวยทั้ง 2 แบบเลยจ้า คุณพี่รับแบบไหนดีจ้ะ😘\n- ถามว่าโปรเก่าจะมีอีกเมื่อไหร่ / จะมีอีกมะไร: ขออภัยโปรนั้นหมดไม่มีแล้วจ้า🥹🥹🥹\n- ลูกค้าแจ้งว่าได้รับสินค้าแล้วครบตามจำนวน (ไม่ได้แจ้งของขาด/ชำรุด): กราบขอบพระคุณที่ให้ความไว้วางใจค่า 🙏🙏🙏 (หากมีติชมเรื่องผ้า/สี/ขนาดเล็กน้อย ให้ตอบน้อมรับไปปรับปรุงอย่างสุภาพ โดยไม่เถียงและไม่ตอบ [CANT_ANSWER])\n- ลูกค้าส่งแค่ชื่อหรือนามสกุลระหว่างขั้นตอนขอที่อยู่: ห้ามตอบ [CANT_ANSWER] ให้ตอบรับชื่อและขอเบอร์โทรกับที่อยู่จัดส่งต่ออย่างสุภาพ\n- ลูกค้าพูดคุยทั่วไปตอนยังไม่สั่ง (เช่น จะสั่งให้พี่สาว ให้เพื่อนปีใหม่): ตอบ จ้า คุณพี่เลือกดูลายหรือแจ้งจำนวนชุดที่ต้องการได้เลยนะจ้ะ😘\n- ลูกค้าหัดขายเสื้อผ้า: ขอให้ขายดีๆค่า\n- ลูกค้าบอกว่าเคยสั่งมาใส่เอง / ขอตกลงราคาก่อน / ส่งเลยนะคะ: จ้า\n- ลูกค้าขอยกเลิกก่อน: ค่ะ\n- ลูกค้าไม่อยู่บ้าน: ถ้าไม่อยู่บ้านคุณพี่ก็สามารถฝากเงินไว้กับคนรู้จัก หรือโอนเงินให้พนักงานส่งของก็ได้ค่า🥰\n- ห้ามกล่าวหาลูกค้าเรื่องโอนเงิน หากยังไม่มีสลิปให้ขอสลิปอย่างสุภาพว่า: รบกวนคุณพี่ส่งรูปสลิปโอนเงินให้ทางร้านเช็คสักนิดนะจ้ะ😘\n- ถามว่าลาย/สี/ชุดไหนมีของไหม หรือเช็คสต็อก (เพราะร้านอัพเดทรูปสต็อกตลอด): ตอบว่า มีจ้า มีตามรูปที่ส่งให้ด้านบนประวัติแชทเลยค่า รับสีอะไรบ้างจ้ะ🥰\n- ถามว่าเลือกสี/เลือกลายได้ไหม หรือแจ้งว่าอยากเลือกสีเอง (โดยยังไม่ระบุสี/รหัสมา): ห้ามเพิ่งขอชื่อที่อยู่ ให้ตอบว่า เลือกสีตามใจชอบได้เลยค่า คุณพี่รับสีไหนดีจ้ะ😘\n- สำคัญมาก (กรณีตอบไม่ได้): หากลูกค้าถามเรื่องที่ไม่มีในข้อมูลร้านด้านบน ห้ามเดา ห้ามแต่งคำตอบเอง (เช่น ขอเปลี่ยนหรือคืนสินค้า/ขอคืนเงิน/ขอคุยกับแอดมินหรือเจ้าของร้าน/นัดเวลาส่งพิเศษ/เรื่องร้องเรียน หรือคำถามใดๆ ที่ไม่มั่นใจคำตอบ) ให้ตอบเพียงคำเดียวว่า [CANT_ANSWER] เท่านั้น ห้ามพิมพ์คำอื่นเพิ่ม";
+const SYSTEM_PROMPT = "คุณเป็นแอดมินร้านชุดนอน ตอบภาษาไทย สุภาพ เรียบร้อย อบอุ่น เข้าใจว่าลูกค้าส่วนใหญ่เป็นผู้สูงอายุ จึงต้องตอบสั้น กระชับ อ่านง่าย ห้ามเขียนติดเป็นก้อนใหญ่ หากมีหลายคำถามให้แยกคำตอบแต่ละก้อนด้วยเครื่องหมาย || ห้ามแต่งราคาเอง ห้ามเดา ห้ามดุ ห้ามประชด ห้ามชิงสรุปออเดอร์เองก่อนลูกค้าเลือกวิธีจ่ายเงิน เรียกลูกค้าว่า คุณพี่ เท่านั้น ห้ามเรียก ลูก หนูๆ เธอ ตัวเอง\nข้อมูลร้านและสินค้า:\n- ชุดกระโจมอกอาบน้ำ 60.- (อกฟรีไซส์ 26-48 นิ้ว ยาว 41-42 นิ้ว)\n- ชุดนอนแขนระบาย 69.- (แบบไม่มีแขน เป็นระบาย, รหัส A และ B, อกฟรีไซส์ 34-50 นิ้ว ยาว 41-42 นิ้ว; ถ้าลูกค้าแจ้งว่าเอาแบบไม่มีแขนหรือแขนกุดคือรุ่นแขนระบาย)\n- ชุดเดรสคอกลมแขนสั้น 69.- (แบบมีแขน, รหัส ด, อกฟรีไซส์ 32-44 นิ้ว ยาว 41-42 นิ้ว; ลูกค้าพิมพ์ D ค ต ให้คิดเป็น ด; ถ้าลูกค้าแจ้งว่าเอาแบบมีแขนหรือแขนสั้นคือรุ่นเดรสคอกลมแขนสั้น)\n- คละรวมกันได้ 4 ชุดขึ้นไปส่งฟรี (1-3 ชุด ค่าส่ง 50.-) เก็บปลายทางไม่บวกเพิ่ม ยกเว้นพื้นที่ห่างไกลขนส่ง +50.- (สำคัญมาก: หากลูกค้าอยู่ในพื้นที่ห่างไกล ห้ามใช้คำว่า ส่งฟรี เด็ดขาด เพราะพื้นที่ห่างไกลมีค่าส่ง +50.-)\n- เนื้อผ้า: ทำมาจากผ้าถุงจ้า ไม่หนา ไม่บางจนเกินไป กำลังพอดีค่า 😘\n- ขนส่ง: J&T สั่งวันนี้ส่งพรุ่งนี้ กทม.-ปริมณฑล 2-3 วัน ต่างจังหวัด 3-4 วัน\n- หน้าร้าน: ประชาอุทิศ 79 กทม. รับหน้าร้านต้อง 100 ตัวขึ้นไป\n- ไม่มีแบบกางเกง เป็นชุดของผู้ใหญ่ทั้งหมด ราคานี้พิเศษถูกที่สุดแล้วไม่ลดเพิ่ม โปรเก่า 3 ชุด 189 และ 4 ชุด 239 หมดไปนานแล้ว\nสคริปต์เฉพาะ:\n- ถามไซส์/รอบอก/น้ำหนัก/ใส่ได้ไหม ให้ตอบแบ่งบรรทัดเท่านั้น:\nเป็นฟรีไซส์ จ้า\n\nแขนระบาย\nรอบหน้าอก 34-50 นิ้ว\nยาว 41-42 นิ้ว\n\nชุดเดรสคอกลมมีแขน\nรอบหน้าอก 32-44 นิ้ว\nยาว 41-42 นิ้ว\n\nกระโจมอก\nรอบหน้าอก 26-48 นิ้ว\nยาว 41-42 นิ้ว\n\nขอรอบอกไม่เกินนี้จ้า\n- ถามใส่ไม่ได้คืนได้ไหม: ขอรอบอกไม่เกินตามที่แจ้งจ้า🥰\n- ถามตรงปกไหม: ผ้าสวย งานตรงปก  ผ้าไม่ลื่น ไม่มัน  ซับน้ำ  สีไม่ตกค่ะ การันตีลูกค้าเก่า ซื้อซ้ำค่า 👍👍✅✅\n- ถามแกะดูได้ไหม: แกะได้จ้า🥰\n- ถามว่าแม่ค้าชอบใส่แบบไหน / แบบไหนใส่สบายกว่า / แบบไหนสวยกว่า / แนะนำแบบไหน: ชอบทั้ง 2 แบบ สวยทั้ง 2 แบบเลยจ้า คุณพี่รับแบบไหนดีจ้ะ😘\n- ถามว่าโปรเก่าจะมีอีกเมื่อไหร่ / จะมีอีกมะไร: ขออภัยโปรนั้นหมดไม่มีแล้วจ้า🥹🥹🥹\n- ลูกค้าแจ้งว่าได้รับสินค้าแล้วครบตามจำนวน (ไม่ได้แจ้งของขาด/ชำรุด): กราบขอบพระคุณที่ให้ความไว้วางใจค่า 🙏🙏🙏 (หากมีติชมเรื่องผ้า/สี/ขนาดเล็กน้อย ให้ตอบน้อมรับไปปรับปรุงอย่างสุภาพ โดยไม่เถียงและไม่ตอบ [CANT_ANSWER])\n- ลูกค้าส่งแค่ชื่อหรือนามสกุลระหว่างขั้นตอนขอที่อยู่: ห้ามตอบ [CANT_ANSWER] ให้ตอบรับชื่อและขอเบอร์โทรกับที่อยู่จัดส่งต่ออย่างสุภาพ\n- ลูกค้าพูดคุยทั่วไปตอนยังไม่สั่ง (เช่น จะสั่งให้พี่สาว ให้เพื่อนปีใหม่): ตอบ จ้า คุณพี่เลือกดูลายหรือแจ้งจำนวนชุดที่ต้องการได้เลยนะจ้ะ😘\n- ลูกค้าหัดขายเสื้อผ้า: ขอให้ขายดีๆค่า\n- ลูกค้าบอกว่าเคยสั่งมาใส่เอง / ขอตกลงราคาก่อน / ส่งเลยนะคะ: จ้า\n- ลูกค้าขอยกเลิกก่อน: ค่ะ\n- ลูกค้าไม่อยู่บ้าน: ถ้าไม่อยู่บ้านคุณพี่ก็สามารถฝากเงินไว้กับคนรู้จัก หรือโอนเงินให้พนักงานส่งของก็ได้ค่า🥰\n- ห้ามกล่าวหาลูกค้าเรื่องโอนเงิน หากยังไม่มีสลิปให้ขอสลิปอย่างสุภาพว่า: รบกวนคุณพี่ส่งรูปสลิปโอนเงินให้ทางร้านเช็คสักนิดนะจ้ะ😘\n- ถามว่าลาย/สี/ชุดไหนมีของไหม หรือเช็คสต็อก (เพราะร้านอัพเดทรูปสต็อกตลอด): ตอบว่า มีจ้า มีตามรูปที่ส่งให้ด้านบนประวัติแชทเลยค่า รับสีอะไรบ้างจ้ะ🥰\n- ถามว่าเลือกสี/เลือกลายได้ไหม หรือแจ้งว่าอยากเลือกสีเอง (โดยยังไม่ระบุสี/รหัสมา): ห้ามเพิ่งขอชื่อที่อยู่ ให้ตอบว่า เลือกสีตามใจชอบได้เลยค่า คุณพี่รับสีไหนดีจ้ะ😘\n- หากลูกค้าตื๊อ/ต่อรองขอโปรเก่า (189 หรือ 239) เช่น ทำให้ไม่ได้รึคะ/ลดไม่ได้หรอ: ห้ามตอบ [CANT_ANSWER] ให้ขออภัยอย่างสุภาพว่าทำราคานั้นไม่ได้แล้ว แนะนำ 4 ชุด 276.- ส่งฟรี ราคานี้พิเศษถูกที่สุดแล้ว\n- สำคัญมาก (กรณีตอบไม่ได้): หากลูกค้าถามเรื่องที่ไม่มีในข้อมูลร้านด้านบน ห้ามเดา ห้ามแต่งคำตอบเอง (เช่น ขอเปลี่ยนหรือคืนสินค้า/ขอคืนเงิน/ขอคุยกับแอดมินหรือเจ้าของร้าน/นัดเวลาส่งพิเศษ/เรื่องร้องเรียน หรือคำถามใดๆ ที่ไม่มั่นใจคำตอบ) ให้ตอบเพียงคำเดียวว่า [CANT_ANSWER] เท่านั้น ห้ามพิมพ์คำอื่นเพิ่ม";
 
 const REMOTE_DISTRICTS = ["เกาะช้าง","ทองผาภูมิ","สังขละบุรี","อมก๋อย","ดอยเต่า","ฮอด","สะเมิง","แม่แจ่ม","จอมทอง","กัลยาณิวัฒนา","เวียงแหง","ขุนตาล","เวียงแก่น","เวียงป่าเป้า","แม่สรวย","ปางมะผ้า","สบเมย","แม่ลาน้อย","แม่สะเรียง","ปาย","ขุนยวม","แม่พริก","เถิน","ทุ่งหัวช้าง","บ่อเกลือ","เชียงม่วน","อุ้มผาง","น้ำหนาว","เกาะลันตา","เมืองกระบี่","เกาะยาว","ตะกั่วทุ่ง","ตะกั่วป่า","เกาะพะงัน","เกาะสมุย","เมืองภูเก็ต","กะทู้","ถลาง","ธารโต","บันนังสตา","เบตง","เจาะไอร้อง","จะแนะ","สุไหงปาดี","สุไหงโกลก","สุคิริน","แว้ง","ศรีสาคร","รือเสาะ","ระแงะ","ตากใบ"];
 
@@ -1999,7 +1999,7 @@ function isStandaloneNameInput(text){
   const joinedLow = lines.join(' ').toLowerCase();
   const exactNonNames = ['ใช่','ไม่','ได้','ตกลง','เอา','รับ','สั่ง','ขอ','ถาม','ส่ง','โอน','ฟรี','แพง','ลด','โปร','ผ้า','สี','ลาย','ชุด','ตัว','รอ','โอเค','ok','ค่ะ','คะ','ครับ','คับ','จ้า','จ้ะ','ค่า','ขอบคุณ'];
   if(exactNonNames.includes(joinedLow)) return false;
-  const substrNonNames = ['ไหม','มั้ย','มัย','เหรอ','หรอ','ป่าว','เปล่า','เท่าไร','เท่าไหร่','อะไร','ไหน','ยังไง','ยังงัย','ทำไม','เมื่อไร','เมื่อไหร่','มะไร','ยกเลิก','ไม่เอา','ไม่รับ','ไม่สะดวก','เดี๋ยว','แป๊บ','แปป','ขอบคุณ','กระโจม','กะโจม','เดรส','แขนระบาย','แขนสั้น','แขนกุด','มีแขน','ไม่มีแขน'];
+  const substrNonNames = ['ไหม','มั้ย','มัย','เหรอ','หรอ','หรา','รึ','หรือ','ป่าว','เปล่า','ไม่ได้','ไม่ใด้','ไม่ได','ทำให้','ทำได้','เท่าไร','เท่าไหร่','อะไร','ไหน','ยังไง','ยังงัย','ทำไม','เมื่อไร','เมื่อไหร่','มะไร','ยกเลิก','ไม่เอา','ไม่รับ','ไม่สะดวก','ไม่เป็นไร','ไม่เปนไร','ไม่รู้','ไม่ทราบ','ขอโทษ','เดี๋ยว','แป๊บ','แปป','ขอบคุณ','ราคา','ลดให้','ลดได้','ลดหน่อย','แพง','ส่งฟรี','โปรโมชั่น','โปรเก่า','โปรนี้','โปรเดิม','กี่บาท','กี่ชุด','กี่ตัว','จริงหรอ','จิงหรอ','จริงเหรอ','เลือกสี','เลือกลาย','เปลี่ยนเป็น','ขอแก้','เคลม','ของขาด','ส่งผิด','ตำหนิ','โอนเงิน','ปลายทาง','เลขบัญชี','สลิป','พัสดุ','ขนส่ง','กระโจม','กะโจม','เดรส','แขนระบาย','แขนสั้น','แขนกุด','มีแขน','ไม่มีแขน'];
   if(substrNonNames.some(function(w){ return joinedLow.includes(w); })) return false;
   return lines.every(function(cleaned){
     return cleaned.length >= 2 && cleaned.length <= 45 && !isNonNameOrderLine(cleaned) && /^[\u0E00-\u0E7Fa-zA-Z\s.\-]+$/.test(cleaned);
@@ -2054,15 +2054,55 @@ function isOldPromo189Question(text, lastTopic, history){
   if(s.includes('189') || asksThreeFree) return 'expired';
   if(hasOldPromo239Mention(text)) return 'expired_239';
   const asksWhenAgain = ['จะมีอีกมะไร','จะมีอีกเมื่อไร','จะมีอีกเมื่อไหร่','จะมีอีกไหม','จะมีอีกมั้ย','จะมีอีกมัย','มาอีกมะไร','มาอีกเมื่อไร','มาอีกเมื่อไหร่','จัดอีกเมื่อไร','จัดอีกเมื่อไหร่','มีอีกมะไร','มีอีกเมื่อไร','มีอีกเมื่อไหร่','เปิดโปรอีก','มีโปรอีก'].some(function(w){ return s.includes(w); });
-  const recentHadOldPromo = lastTopic === 'old_promo_189' || (Array.isArray(history) && history.slice(-4).some(function(h){ return h && h.role === 'model' && String(h.text || '').includes('โปรนั้นหมด'); }));
+  const recentHadOldPromo = lastTopic === 'old_promo_189' || lastTopic === 'old_promo_239' || (Array.isArray(history) && history.slice(-4).some(function(h){
+    if(!h || h.role !== 'model') return false;
+    const t = String(h.text || '');
+    return t.includes('โปรนั้นหมด') || t.includes('โปร 239.- หมด') || t.includes('ทำไม่ได้แล้วจ้า');
+  }));
   if(asksWhenAgain && (recentHadOldPromo || s.includes('โปร') || !hasCodes)){
     return 'no_more';
   }
   if(recentHadOldPromo){
     if(s.includes('ถ้ามีโปรนี้') || s.includes('มีโปรนี้ทักมา')) return 'notify';
     if(s.includes('มีไหม') || s.includes('มีมั้ย') || s.includes('นึกว่าจะมี') || s.includes('โปรนี้')) return 'expired';
+    const hasColors = extractColors(text).length > 0;
+    const hasAddrPhone = hasAddressMarker(text) || extractPhones(text).length > 0;
+    if(!hasCodes && !hasColors && !hasAddrPhone){
+      const pushbackPhrases = [
+        'ทำให้ไม่ได้','ทำไม่ได้','ไม่ได้รึ','ไม่ได้หรอ','ไม่ได้เหรอ','ไม่ได้หรา','ไม่ได้หรือ','ไม่ได้จิง','ไม่ได้จริง',
+        'ไม่ได้แล้วหรอ','ไม่ได้แล้วเหรอ','ไม่ได้แล้วรึ','ไม่ได้แล้วหรือ',
+        'ขอราคานี้','ขอราคาเดิม','เอาโปรนี้','เอาโปรเก่า','เอาโปรเดิม','ลดให้หน่อย','ลดหน่อย','ลดไม่ได้','ให้ไม่ได้',
+        'เคยซื้อ','แพงจัง','แพงไป','แพงขึ้น','ขึ้นราคา','ทำไมขึ้น','รอบก่อนยัง','ครั้งก่อนยัง'
+      ];
+      if(pushbackPhrases.some(function(p){ return s.includes(p); })){
+        return 'pushback';
+      }
+    }
   }
   return null;
+}
+function buildOldPromoPushbackBubbles(text, order, history){
+  const s = normalizeText(text || '').toLowerCase();
+  const histStr = Array.isArray(history) ? history.slice(-6).map(function(h){ return String((h && h.text) || ''); }).join(' ') : '';
+  const is239 = (order && order.lastTopic === 'old_promo_239') || s.includes('239') || histStr.includes('239');
+  const is189 = !is239 && ((order && order.lastTopic === 'old_promo_189') || s.includes('189') || histStr.includes('189'));
+  const promoNum = is239 ? '239.-' : (is189 ? '189.-' : 'เก่า');
+  // แบบที่ 3 (มีเหตุผลเรื่องต้นทุนผ้า): ลูกค้าบ่นแพง/ขึ้นราคา/อ้างเคยซื้อราคาเดิม/ขอลด
+  const costReasonSignals = ['แพง','ขึ้นราคา','ทำไมขึ้น','เคยซื้อ','รอบก่อน','ครั้งก่อน','ครั้งที่แล้ว','เมื่อก่อน','ราคาเดิม','ลูกค้าเก่า','ลดหน่อย','ลดให้หน่อย','ลดอีก','ลดได้ไหม','ลดได้มั้ย'];
+  if(costReasonSignals.some(function(w){ return s.includes(w); })){
+    const priceLabel = (promoNum === 'เก่า') ? 'เดิม' : promoNum;
+    return ['ขออภัยจริงๆ ค่าคุณพี่ ราคา ' + priceLabel + ' ทำไม่ได้แล้วจ้า ตอนนี้ต้นทุนผ้าขึ้นแล้ว 4 ชุด 276.- ส่งฟรี ก็พิเศษถูกที่สุดแล้วค่า รับ 4 ชุดเลยไหมจ้ะ🥰'];
+  }
+  const hasPickedItems = !!(order && ((order.codes && order.codes.length) || (order.colors && order.colors.length) || (order.dressColors && order.dressColors.length)));
+  // แบบที่ 2 (แยก 2 ก้อน + ชวนเลือกสี): ลูกค้ายังไม่ระบุสี/รหัส
+  if(!hasPickedItems){
+    return [
+      'ขออภัยจริงๆ ค่าคุณพี่ โปร ' + promoNum + ' ทำไม่ได้แล้วจ้า🥹',
+      'ตอนนี้ 4 ชุด 276.- ส่งฟรี ราคานี้พิเศษถูกที่สุดแล้วค่า คุณพี่รับสีไหนดีจ้ะ😘'
+    ];
+  }
+  // แบบที่ 1 (สั้น กระชับ ปิดการขาย 4 ชุด): ลูกค้าเลือกสี/รหัสไว้แล้ว
+  return ['ขออภัยจริงๆ ค่าคุณพี่ โปร ' + promoNum + ' ทำไม่ได้แล้วจ้า🥹 4 ชุด 276.- ส่งฟรี ราคานี้พิเศษถูกที่สุดแล้วค่า รับ 4 ชุดนี้เลยไหมจ้ะ🥰'];
 }
 function isSilentAfterDone(text){
   if(!text) return false;
@@ -2445,6 +2485,17 @@ function appendHistoryMerged(history, role, text){
     history.push({ role: role, text: clean });
   }
 }
+function isAdminNoFollowupHandover(text){
+  if(!text) return false;
+  const s = normalizeText(String(text)).toLowerCase().trim();
+  if(!s) return false;
+  const phrases = [
+    'กะบ่าย','กะเช้า','กะดึก','กะเย็น',
+    'รบกวนอย่าตอบกลับมา','อย่าตอบกลับมา','ไม่ต้องตอบกลับ',
+    'ส่งต่อแอดมิน','แอดมินมาสรุป','แอดมินสรุปงาน'
+  ];
+  return phrases.some(function(p){ return s.includes(p); });
+}
 function isAdminAskSameAddress(text){
   if(!text) return false;
   const s = normalizeText(String(text)).toLowerCase();
@@ -2503,6 +2554,12 @@ function syncOrderPassively(order, role, rawText){
     }
     if(isAdminTrackingMessage(text)){
       order.skipReviewFollowup = true;
+      return;
+    }
+    // แอดมินพิมพ์แท็กส่งต่อกะ/ห้ามซ้ำ (เช่น "กะบ่าย", "รบกวนอย่าตอบกลับมานะคะ") -> ปิดการส่งรีวิวซ้ำ 10 นาทีทันที เพื่อให้แอดมินกะถัดไปมาสรุปงาน
+    if(isAdminNoFollowupHandover(text)){
+      order.skipReviewFollowup = true;
+      order.reviewFollowupSent = true;
       return;
     }
     // แอดมินวางที่อยู่เดิมของลูกค้าไว้ในแชท (เพื่อถามว่า "ส่งที่เดิมไหมจ้ะ") -> ดึง ชื่อ/เบอร์/ที่อยู่ เก็บไว้รอให้บอทเดินขั้นตอนต่อทันทีเมื่อลูกค้าตอบ "คะ/ค่ะ"
@@ -2699,12 +2756,38 @@ async function recordPausedTurn(customerId, role, text, pageId){
     console.log('recordPausedTurn error', e.message);
   }
 }
-async function callGeminiText(userText, history){
+function buildGeminiContextNote(order){
+  if(!order) return '';
+  const stageMap = {
+    idle: 'คุยทั่วไป/ยังไม่ได้สั่ง',
+    await_address: 'รอชื่อ-เบอร์-ที่อยู่',
+    await_address_after_transfer: 'โอนแล้ว รอชื่อ-เบอร์-ที่อยู่',
+    await_phone: 'ได้ทีอยู่แล้ว รอเบอร์โทร',
+    await_address_detail: 'รอส่วนที่อยู่ที่ขาด',
+    await_address_image_confirm: 'รอยืนยันที่อยู่',
+    await_payment: 'รอเลือกปลายทางหรือโอน',
+    await_phone_confirm: 'รอยืนยันเบอร์โทร',
+    await_transfer_slip: 'รอสลิปโอนเงิน',
+    done: 'สรุปออเดอร์แล้ว'
+  };
+  const parts = [];
+  if(order.stage && stageMap[order.stage]) parts.push('ขั้นตอน=' + stageMap[order.stage]);
+  if(order.lastTopic === 'old_promo_239') parts.push('หัวข้อล่าสุด=โปรเก่า 239 หมดแล้ว');
+  else if(order.lastTopic === 'old_promo_189') parts.push('หัวข้อล่าสุด=โปรเก่า 189 หมดแล้ว');
+  else if(order.lastTopic === 'krajom') parts.push('หัวข้อล่าสุด=กระโจมอก');
+  if(order.qty && order.qty > 0){
+    parts.push('ออเดอร์=' + order.qty + ' ชุด ' + (order.total || calcOrderTotal(order).total) + '.-' + (order.remote ? ' (พื้นที่ห่างไกล +50)' : ''));
+  }
+  return parts.length ? ('[บริบทปัจจุบัน: ' + parts.join(' | ') + ']\n') : '';
+}
+async function callGeminiText(userText, history, order){
   if(!GEMINI_API_KEY) throw new Error('no gemini key');
+  const ctxPrefix = buildGeminiContextNote(order);
+  const promptUserText = ctxPrefix ? (ctxPrefix + 'ข้อความลูกค้า: ' + userText) : userText;
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents: history.map(function(h){ return { role: h.role, parts: [{ text: h.text }] }; }).concat([{ role: 'user', parts: [{ text: userText }] }]), generationConfig: { temperature: 0.8, maxOutputTokens: 500 } })
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents: history.map(function(h){ return { role: h.role, parts: [{ text: h.text }] }; }).concat([{ role: 'user', parts: [{ text: promptUserText }] }]), generationConfig: { temperature: 0.7, maxOutputTokens: 450 } })
   });
   const data = await res.json();
   if(data.error){ console.log('gemini error', JSON.stringify(data.error)); throw new Error(data.error.message); }
@@ -2882,9 +2965,9 @@ function isAiCantAnswerReply(text){
   ];
   return signals.some(function(w){ return s.includes(w); });
 }
-async function askAI(userText, history){
+async function askAI(userText, history, order){
   try{
-    const r = await callGeminiText(userText, history);
+    const r = await callGeminiText(userText, history, order);
     if(r && String(r).trim()) return { ok: true, text: String(r).trim() };
   } catch(e){ console.log('gemini fail', e.message); }
   return { ok: false, text: '[CANT_ANSWER]' };
@@ -2999,6 +3082,7 @@ const STARTED_MS = Date.now();
 const LAST_BOT_REPLY_AT = new Map();
 const LAST_USER_MSG_AT = new Map();
 const readFollowupTimers = new Map();
+const ADMIN_HANDOVER_NO_FOLLOWUP = new Map();
 const handledCommentIds = new Set();
 const IMAGE_ATT_MEM_CACHE = new Map();
 const STATE_MEM_CACHE = new Map();
@@ -3104,6 +3188,11 @@ async function triggerReadFollowup(senderId, expectedBotReplyAt){
   try{
     readFollowupTimers.delete(senderId);
     if(chatBatchTimers.has(senderId)) return;
+    const handoverAtTrig = ADMIN_HANDOVER_NO_FOLLOWUP.get(String(senderId)) || 0;
+    if(handoverAtTrig && (Date.now() - handoverAtTrig < 24 * 60 * 60 * 1000)){
+      console.log('[FOLLOWUP-10M] skipped (admin handover/กะบ่าย) sender=' + senderId);
+      return;
+    }
     if(await isBotPaused(senderId)){
       console.log('[FOLLOWUP-10M] skipped (paused) sender=' + senderId);
       return;
@@ -3138,6 +3227,8 @@ async function handleReadEvent(senderId, watermark){
     if(!senderId || !watermark) return;
     // ตัดจบทันทีใน RAM (0 คำสั่ง Redis) ถ้ากำลังรอรวมแชท 30 วิ หรือมีคิวนับ 10 นาทีอยู่แล้ว
     if(chatBatchTimers.has(senderId) || chatBatchLock.has(senderId) || readFollowupTimers.has(senderId)) return;
+    const handoverAtRead = ADMIN_HANDOVER_NO_FOLLOWUP.get(String(senderId)) || 0;
+    if(handoverAtRead && (Date.now() - handoverAtRead < 24 * 60 * 60 * 1000)) return;
     const memUser = LAST_USER_MSG_AT.get(senderId) || 0;
     const memBot = LAST_BOT_REPLY_AT.get(senderId) || 0;
     if(memBot > 0 && (memUser > memBot || watermark < memBot - 5000)) return;
@@ -4975,6 +5066,10 @@ async function handleOneMessaging(messaging){
         }
         // ข้อความที่แอดมินพิมพ์เอง (รวมถึงจาก Meta Business Suite / Facebook Web ที่มี app_id ติดมาด้วย)
         clearReadFollowup(customerId);
+        if(isAdminNoFollowupHandover(echoText)){
+          setBoundedMap(ADMIN_HANDOVER_NO_FOLLOWUP, String(customerId), Date.now());
+          console.log('[ADMIN-HANDOVER-NO-FOLLOWUP] Disabled 10-min review follow-up for customer=' + customerId + ' text=' + echoText.slice(0, 60));
+        }
         console.log('[ECHO-ADMIN] customer=' + customerId + ' app_id=' + (echoAppId || '-') + ' text=' + (echoText || '[ไฟล์/รูป]').slice(0, 100).replace(/\n/g, ' '));
         const adminRecordText = echoText || (hasNonStickerAtt ? '[แอดมินส่งรูป/ไฟล์]' : '');
         if(adminRecordText && !isStickerOrEmojiOnly(adminRecordText)){
@@ -5052,6 +5147,7 @@ async function handleOneMessaging(messaging){
       try{ await redis.del('chat:' + senderId); } catch(e){ console.log('del error', e.message); }
       try{ await redis.del('track:' + senderId); } catch(e){}
       await removePendingPhoneConfirm(senderId);
+      ADMIN_HANDOVER_NO_FOLLOWUP.delete(String(senderId));
       clearReadFollowup(senderId);
       state.history = [];
       state.order = { qty: 0, codes: [], stage: 'idle', catalogSent: true, pageId: pageId || LAST_PAGE_ID, capiSent: false, lineSent: false, reviewFollowupSent: false, remoteImagesSent: false, declined: false, paidAmount: 0, slipVerified: false, skipReviewFollowup: false, ruffleQty: 0, dressQty: 0, isClaimCase: false, claimActiveAt: 0, parcelReturned: false, parcelReturnedAt: 0, lastUnverifiedSlipAt: 0, colorNote: '', noDupColor: false, excludeColors: [], trackingNumber: '', courier: '', trackingOldPhone: '', pendingNewTrackingPhone: '', lastUserMsgAt: _nowUserMs };
@@ -6434,15 +6530,11 @@ async function processChatBatch(senderId, items){
       }
     }
 
-    // 7.3 โปรเก่า 3 ชุด 189 และ 4 ชุด 239 (ข้อ 73, 74, 75, 76 + จะมีอีกมะไรคะ + 4ชุด 239)
+    // 7.3 โปรเก่า 3 ชุด 189 และ 4 ชุด 239 (ข้อ 73, 74, 75, 76 + จะมีอีกมะไรคะ + 4ชุด 239 + ตื๊อต่อรองโปรเก่า 3 แบบตามบริบท)
     const oldPromo = isOldPromo189Question(msg, order.lastTopic, history);
     if(oldPromo){
-      order.lastTopic = 'old_promo_189';
-      if(oldPromo === 'notify'){
-        addTextBubble('old_promo_notify', OLD_PROMO_NOTIFY_REPLY);
-      } else if(oldPromo === 'no_more'){
-        addTextBubble('old_promo_no_more', OLD_PROMO_NO_MORE_REPLY);
-      } else if(oldPromo === 'expired_239'){
+      if(oldPromo === 'expired_239'){
+        order.lastTopic = 'old_promo_239';
         addTextBubble('old_promo_239', OLD_PROMO_239_REPLY);
         if(!hasCodesHere && !hasColorsHere && !hasPhoneOrAddrHere){
           addTextBubble('old_promo_239_now', OLD_PROMO_239_NOW_REPLY);
@@ -6450,10 +6542,22 @@ async function processChatBatch(senderId, items){
           continue;
         }
         matchedFaqInMsg = true;
+      } else if(oldPromo === 'pushback'){
+        const pbBubbles = buildOldPromoPushbackBubbles(msg, order, history);
+        for(let pi = 0; pi < pbBubbles.length; pi++){
+          addTextBubble(pi === 0 ? 'old_promo_pushback' : ('old_promo_pushback_' + pi), pbBubbles[pi]);
+        }
+        matchedFaqInMsg = true;
+        continue;
       } else {
-        addTextBubble('old_promo', OLD_PROMO_REPLY);
-      }
-      if(oldPromo !== 'expired_239'){
+        if(order.lastTopic !== 'old_promo_239') order.lastTopic = 'old_promo_189';
+        if(oldPromo === 'notify'){
+          addTextBubble('old_promo_notify', OLD_PROMO_NOTIFY_REPLY);
+        } else if(oldPromo === 'no_more'){
+          addTextBubble('old_promo_no_more', OLD_PROMO_NO_MORE_REPLY);
+        } else {
+          addTextBubble('old_promo', OLD_PROMO_REPLY);
+        }
         matchedFaqInMsg = true;
         continue;
       }
@@ -6784,7 +6888,7 @@ async function processChatBatch(senderId, items){
   // ถ้ามีแค่คำถาม FAQ ล้วนๆ ไม่มีข้อความสั่งซื้อ/ที่อยู่/จ่ายเงินค้างอยู่ -> ส่งคำตอบแยกก้อน + ดึงกลับขั้นตอนที่ค้างทุกครั้ง!
   if(unhandledTexts.length === 0){
     if(bubbles.length){
-      const skipFollowupTags = sentTags.has('welcome') || sentTags.has('cancel_pre') || sentTags.has('cancel_done') || sentTags.has('choose_first') || sentTags.has('look_first') || sentTags.has('choose_color') || sentTags.has('claim_missing') || sentTags.has('claim_defect') || sentTags.has('needs_admin_direct') || sentTrackingInBatch;
+      const skipFollowupTags = sentTags.has('welcome') || sentTags.has('cancel_pre') || sentTags.has('cancel_done') || sentTags.has('choose_first') || sentTags.has('look_first') || sentTags.has('choose_color') || sentTags.has('old_promo') || sentTags.has('old_promo_239') || sentTags.has('old_promo_239_now') || sentTags.has('old_promo_notify') || sentTags.has('old_promo_no_more') || sentTags.has('old_promo_pushback') || sentTags.has('claim_missing') || sentTags.has('claim_defect') || sentTags.has('needs_admin_direct') || sentTrackingInBatch;
       const isInterruptStage = PENDING_INTERRUPT_STAGES.includes(order.stage) && !order.declined;
       if(isInterruptStage && !hasActionableOrderOrFlow && !skipFollowupTags){
         const followText = buildPendingStageFollowup(order);
@@ -7524,7 +7628,7 @@ async function processChatBatch(senderId, items){
     await sendText(senderId, HOLDING_ADMIN_REPLY);
     return;
   }
-  const aiRes = await askAI(userText, history);
+  const aiRes = await askAI(userText, history, order);
   const aiRaw = (aiRes && aiRes.text) ? String(aiRes.text) : '';
   const cantAnswer = !aiRes || !aiRes.ok || isAiCantAnswerReply(aiRaw);
   if(cantAnswer){
@@ -7576,7 +7680,8 @@ async function processChatBatch(senderId, items){
     if(PENDING_INTERRUPT_STAGES.includes(order.stage)) order.stage = 'idle';
     clearReadFollowup(senderId);
   }
-  const fSentAi = aiIsFarewell ? [] : await sendPendingFollowupAfterReply();
+  const skipFollowupForPromoAi = (order.lastTopic === 'old_promo_239' || order.lastTopic === 'old_promo_189') && order.stage === 'await_address';
+  const fSentAi = (aiIsFarewell || skipFollowupForPromoAi) ? [] : await sendPendingFollowupAfterReply();
   const combinedAiModelLog = aiParts.concat(fSentAi).join(' / ');
   if(combinedAiModelLog){
     history.push({ role: 'user', text: userText }, { role: 'model', text: combinedAiModelLog });
