@@ -2034,9 +2034,12 @@ function isBargainOrWholesaleQuestion(text){
 }
 function hasOldPromo239Mention(text){
   if(!text) return false;
-  if(hasAddressMarker(text)) return false;
-  if(isAlreadyTransferredNotice(text) || isReceivedOrderFeedback(text)) return false;
   let s = normalizeText(String(text)).toLowerCase();
+  // ออกทันทีถ้าไม่มีเลข 239 (เร็วและกันลูปซ้อนกับ extractQty / isReceivedOrderFeedback)
+  if(!s.includes('239')) return false;
+  if(hasAddressMarker(text)) return false;
+  if(isAlreadyTransferredNotice(text)) return false;
+  if(/(?:ได้รับสินค้าแล้ว|ได้รับของแล้ว|ได้ของแล้ว|ของได้แล้ว|ได้รับพัสดุแล้ว|ได้รับแล้ว)/.test(s)) return false;
   // ตัดเบอร์โทร 10 หลักและบ้านเลขที่แบบมีทับออกก่อน เพื่อไม่ให้จับเลข 239 ในเบอร์โทรหรือบ้านเลขที่ผิดพลาด
   s = s.replace(/0\d{2}[-\s]?\d{3}[-\s]?\d{4}/g, ' ');
   s = s.replace(/\b239\/\d+/g, ' ');
