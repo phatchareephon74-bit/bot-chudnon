@@ -1859,6 +1859,18 @@ function isPriceOrDetailQuestion(text){
   const words = ['ราคาคะ','ราคาค่ะ','ราคาเท่า','ตัวเท่าไหร่','ตัวเท่าไร','ชุดละเท่า','ขายยังไง','ขายยังงัย','รายละเอียด','ขอรายละเอียด'];
   return words.some(function(w){ return s.includes(w); }) || s.trim() === 'ราคา';
 }
+function hasPriceAskKeyword(text){
+  if(!text) return false;
+  const s = normalizeText(text).toLowerCase();
+  if(s.includes('ราคาส่ง') || s.includes('ยกกระสอบ') || s.includes('ขอลด') || s.includes('ลดราคา') || s.includes('รวมส่ง')) return false;
+  return ['ราคา','เท่าไร','เท่าไหร่','เท่าไหร','กี่บาท','กีบาท','ตัวละ','ตัวล่ะ','ชุดละ','ชุดล่ะ'].some(function(w){ return s.includes(w); });
+}
+function isStylePriceQuestion(text){
+  if(!text) return false;
+  if(extractCodes(text).length > 0 || extractColors(text).length > 0 || !!extractQty(text) || extractMultiStyleQty(text).totalQty > 0) return false;
+  if(!hasPriceAskKeyword(text)) return false;
+  return isSleevelessOrRuffleStyle(text) || isSleevedDressStyle(text);
+}
 function isStyleRecommendationQuestion(text){
   if(!text) return false;
   const s = normalizeText(text).toLowerCase();
@@ -1899,7 +1911,7 @@ function isReturnedOrRejectedParcelNotice(text){
 function isReceivedOrderFeedback(text){
   if(!text) return false;
   if(isReturnedOrRejectedParcelNotice(text)) return false;
-  const s = normalizeText(text).replace(/ไดั/g, 'ได้').toLowerCase();
+  const s = normalizeText(text).replace(/ไดั|ใด้/g, 'ได้').replace(/เเล้ว/g, 'แล้ว').toLowerCase().trim();
   // กรองเฉพาะกรณี "ยังไม่ได้รับของ/สินค้า" หรือส่งคืน/ตีกลับ ไม่ไปบล็อกประโยคอย่าง "ของได้แล้วค่ะ แต่ยังไม่ได้เช็ค / ยังไม่ได้แกะ"
   const notReceivedPhrases = ['ยังไม่ได้รับ','ยังไม่ได้ของ','ยังไม่ได้สินค้า','ยังไม่ได้ชุด','ยังไม่ได้พัสดุ','ไม่ได้รับ','ไม่ครบ','ขาดไป','ส่งคืน','ตีกลับ'];
   if(notReceivedPhrases.some(function(w){ return s.includes(w); })) return false;
@@ -1913,7 +1925,15 @@ function isReceivedOrderFeedback(text){
     'ถึงเรียบร้อย','ของถึงเรียบร้อย','ส่งถึงเรียบร้อย','ได้รับสินค้าเรียบร้อย','ได้รับชุดเรียบร้อย','ได้รับพัสดุเรียบร้อย',
     'ได้รับแล้วครบ','ถึงแล้วครบ','ครบตามจำนวน','ครบตามที่สั่ง'
   ];
-  return receivedWords.some(function(w){ return s.includes(w); });
+  if(receivedWords.some(function(w){ return s.includes(w); })) return true;
+  // รองรับลูกค้าพิมพ์สั้นๆ ว่า "ได้แล้วจ้าขอบคุณมากเร็วทันใจดีมากๆ" / "ได้แล้วค่ะ" (ไม่ชนกับ "โอนได้แล้ว", "เลือกได้แล้ว", "ส่งได้แล้ว", "ได้แล้วไหม")
+  if(!/[?？]|ไหม|มั้ย|มัย|หรือยัง|รึยัง/.test(s) && !hasAddressMarker(text) && extractPhones(text).length === 0 && !isTransfer(text) && !isCOD(text)){
+    const verbBeforeGot = /(?:โอน|เลือก|ส่ง|ใส่|ติดต่อ|จำ|ดู|อ่าน|สั่ง|กด|จ่าย|หา|เข้า|เปิด|รับสาย|คุย|ทำ|เขียน|พิมพ์|ตอบ|แจ้ง|แก้|เปลี่ยน|เช็ค|เช็ก|ถาม|ซื้อ|ลด|พอ|ไม่|ยัง|บ่)\s*ได้แล้ว/;
+    if(!verbBeforeGot.test(s) && /(?:^|[\s,!.]|มาก|ไว|เร็ว|ดี)ได้แล้ว(?:จ้า|จ้ะ|จ๊ะ|ค่ะ|คะ|ครับ|คับ|ค่า|นะ|เด้อ|เลย|ขอบคุณ|เร็ว|ไว|สวย|ครบ|เรียบร้อย|\s|$)/.test(s)){
+      return true;
+    }
+  }
+  return false;
 }
 function isAlreadyTransferredNotice(text){
   if(!text) return false;
@@ -2150,10 +2170,19 @@ function isStickerOrEmojiOnly(text){
 }
 function isWantImagesRepeat(text){
   if(!text) return false;
+  if(isShowSelectedPhotosQuestion(text)) return false;
+  if(isTrackingQuestion(text) || isMissingItemComplaint(text) || isWrongOrDefectComplaint(text) || isReceivedOrderFeedback(text) || isReturnedOrRejectedParcelNotice(text)) return false;
+  if(extractCodes(text).length > 0 || extractPhones(text).length > 0 || hasAddressMarker(text)) return false;
   const s = normalizeText(text).trim().toLowerCase();
   const exact = ['สวัสดี','hi','hello','สนใจ','สนใจคะ','สนใจค่ะ','สนใจครับ','สนใจจ้า','ดูหน่อย','มีอะไรบ้าง','ขอดูหน่อย','สวัสดีค่ะ','สวัสดีครับ','สวัสดีคะ','ทัก','.','..','...'];
   if(exact.includes(s)) return true;
-  const phrases = ['ขอดูรูป','ขอดุรุป','ขอดุรูป','ขอดูรุป','ดูสินค้า','ขอดูสินค้า','ดูชุด','ส่งสีแขนระบาย','มีสีอะไรบ้าง','มี 3 สีเอง','มี3สีเอง','ส่งรูปมาดู','ขอดูสีทั้งหมด'];
+  const phrases = [
+    'ขอดูรูป','ขอดุรุป','ขอดุรูป','ขอดูรุป','ดูสินค้า','ขอดูสินค้า','ดูชุด','ส่งสีแขนระบาย',
+    'มีสีอะไรบ้าง','มีสีไหนบ้าง','มีสีไรบ้าง','มีกี่สี','มีกีสี','มีกี่ลาย','มีกีลาย','มีลายอะไรบ้าง','มีลายไหนบ้าง','มีแบบไหนบ้าง',
+    'มี 3 สีเอง','มี3สีเอง','ส่งรูปมาดู','ส่งรุปมาดู','ส่งรูปให้ดู','ส่งรุปให้ดู',
+    'ส่งมาให้ดู','ส่งให้ดู','ส่งสีมาให้ดู','ส่งสีให้ดู','ส่งลายมาให้ดู','ส่งลายให้ดู','ส่งแบบมาดู','ส่งแบบให้ดู',
+    'ขอดูสีทั้งหมด','ขอดูลาย','ขอดูแบบ'
+  ];
   return phrases.some(function(p){ return s.includes(p); });
 }
 function isShowSelectedPhotosQuestion(text){
@@ -2413,6 +2442,41 @@ function appendHistoryMerged(history, role, text){
     history.push({ role: role, text: clean });
   }
 }
+function isAdminAskSameAddress(text){
+  if(!text) return false;
+  const s = normalizeText(String(text)).toLowerCase();
+  const phrases = [
+    'ส่งที่เดิม','ที่เดิมไหม','ที่เดิมมั้ย','ที่เดิมมัย','ที่เดิมนะ',
+    'ที่อยู่เดิมไหม','ที่อยู่เดิมมั้ย','ที่อยู่เดิมมัย','ที่อยู่เดิมนะ','ส่งที่อยู่เดิม','ใช้ที่อยู่เดิม','ตามที่อยู่เดิม',
+    'ที่อยู่ตามนี้ไหม','ที่อยู่ตามนี้มั้ย','ที่อยู่นี้ไหม','ที่อยู่นี้มั้ย','ส่งตามนี้ไหม','ส่งตามนี้มั้ย',
+    'ที่อยู่ถูกต้องไหม','ที่อยู่ถูกไหม','ส่งที่นี้ไหม','ส่งที่นี่ไหม'
+  ];
+  return phrases.some(function(p){ return s.includes(p); });
+}
+function extractAddressFromAdminPaste(text){
+  if(!text) return null;
+  const raw = normalizeText(String(text)).trim();
+  if(!raw || raw.includes('ประชาอุทิศ 79') || raw.includes('020475444160')) return null;
+  const phones = extractPhones(raw);
+  if(!hasAddressMarker(raw) || (phones.length === 0 && raw.split('\n').length < 3)) return null;
+  const keptLines = raw.split('\n').map(function(ln){ return ln.trim(); }).filter(function(ln){
+    if(!ln) return false;
+    if(/^\*/.test(ln)) return false;
+    if(/^end$/i.test(ln)) return false;
+    if(/^cod(?:[ \t]*\d+)?$/i.test(ln)) return false;
+    if(isAdminAskSameAddress(ln)) return false;
+    return true;
+  });
+  if(!keptLines.length) return null;
+  const parsed = extractNameAndAddress(keptLines.join('\n'), '');
+  if(!parsed || !parsed.address) return null;
+  return {
+    name: parsed.name || '',
+    phone: phones[0] || '',
+    phone2: phones[1] || '',
+    address: parsed.address
+  };
+}
 function syncOrderPassively(order, role, rawText){
   if(!order || !rawText) return;
   const text = String(rawText).trim();
@@ -2438,9 +2502,56 @@ function syncOrderPassively(order, role, rawText){
       order.skipReviewFollowup = true;
       return;
     }
-    // แอดมินพิมพ์คุยเองหรือสรุปงาน -> อัปเดต stage ออเดอร์ตามบริบท (แยกโหมดเคลมออกจากการขายปกติ)
+    // แอดมินวางที่อยู่เดิมของลูกค้าไว้ในแชท (เพื่อถามว่า "ส่งที่เดิมไหมจ้ะ") -> ดึง ชื่อ/เบอร์/ที่อยู่ เก็บไว้รอให้บอทเดินขั้นตอนต่อทันทีเมื่อลูกค้าตอบ "คะ/ค่ะ"
+    const pastedAddr = extractAddressFromAdminPaste(text);
+    if(pastedAddr && pastedAddr.address){
+      order.adminPastedAddr = {
+        name: pastedAddr.name,
+        phone: pastedAddr.phone,
+        phone2: pastedAddr.phone2,
+        address: pastedAddr.address,
+        at: Date.now()
+      };
+      if(order.stage !== 'done' || isAdminAskSameAddress(text)){
+        if(pastedAddr.name) order.name = pastedAddr.name;
+        if(pastedAddr.phone) order.phone = pastedAddr.phone;
+        if(pastedAddr.phone2) order.phone2 = pastedAddr.phone2;
+        order.address = pastedAddr.address;
+        order.addressSpellChecked = false;
+        order.remote = isRemote(pastedAddr.address);
+        order.noMoo = false;
+        order.addrAskCount = 0;
+      }
+    }
+    if(isAdminAskSameAddress(text)){
+      const wasDoneStage = (order.stage === 'done');
+      if(order.adminPastedAddr && order.adminPastedAddr.address){
+        if(order.adminPastedAddr.name) order.name = order.adminPastedAddr.name;
+        if(order.adminPastedAddr.phone) order.phone = order.adminPastedAddr.phone;
+        if(order.adminPastedAddr.phone2) order.phone2 = order.adminPastedAddr.phone2;
+        order.address = order.adminPastedAddr.address;
+        order.addressSpellChecked = false;
+        order.remote = isRemote(order.address);
+        order.noMoo = false;
+        order.addrAskCount = 0;
+      }
+      if(wasDoneStage && !order.slipVerified){
+        order.payment = '';
+      }
+      order.stage = 'await_address_image_confirm';
+      order.declined = false;
+      order.lineSent = false;
+      order.capiSent = false;
+      order.skipReviewFollowup = false;
+      return;
+    }
+    // แอดมินพิมพ์คุยเองหรือสรุปงาน -> อัปเดต stage ออเดอร์ตามบริบท (แยกโหมดเคลมออกจากการขายปกติ และไม่ไปปิด done ถ้าเป็นแค่โครงที่อยู่เดิมที่ไม่มีจำนวน/ยอดเงิน)
     if(text.includes('***') && /\bEnd\b/i.test(text)){
       const isClaimSummaryEcho = text.includes('เคลม') || order.stage === 'await_claim_evidence' || !!order.isClaimCase;
+      const isCompleteSummaryEcho = isClaimSummaryEcho || /รวม[ \t]*\d+|=[ \t]*\d+|โอน|ปท|cod[ \t]+\d{2,5}(?!\d)/i.test(text);
+      if(!isCompleteSummaryEcho){
+        return;
+      }
       order.stage = 'done';
       order.doneAt = Date.now();
       order.lineSent = true;
@@ -2553,15 +2664,27 @@ async function recordPausedTurn(customerId, role, text, pageId){
     if(pageId) state.order.pageId = pageId;
     appendHistoryMerged(state.history, role, text);
     syncOrderPassively(state.order, role, text);
+    if(role === 'model' && isAdminAskSameAddress(text) && !state.order.address){
+      const savedTp = await getTrackingProfile(customerId);
+      if(savedTp && savedTp.address){
+        if(savedTp.name && !state.order.name) state.order.name = savedTp.name;
+        if(savedTp.phone && !state.order.phone) state.order.phone = savedTp.phone;
+        if(savedTp.phone2 && !state.order.phone2) state.order.phone2 = savedTp.phone2;
+        state.order.address = savedTp.address;
+        state.order.addressSpellChecked = false;
+        state.order.remote = isRemote(savedTp.address);
+      }
+    }
     if(state.order.skipReviewFollowup){
       clearReadFollowup(customerId);
     }
     await saveState(customerId, state, { silent: true });
-    if(state.order.phone || state.order.addressDateText || state.order.trackingNumber){
+    if(state.order.phone || state.order.address || state.order.addressDateText || state.order.trackingNumber){
       await saveTrackingProfile(customerId, {
         phone: state.order.phone,
         phone2: state.order.phone2,
         name: state.order.name,
+        address: state.order.address,
         addressSentAt: state.order.addressSentAt,
         addressDateText: state.order.addressDateText,
         trackingNumber: state.order.trackingNumber,
@@ -2718,7 +2841,7 @@ function isStockAvailabilityQuestion(text){
   // ข้ามคำถามที่มีสคริปต์เฉพาะอยู่แล้ว (ปลายทาง / ค่าส่ง / แขน / กางเกง / โปร / ไซส์ / กระโจมอก / กี่สี)
   if(isCodFeeQuestion(text) || isCodAvailabilityQuestion(text) || isNotFitReturnQuestion(text) || isFabricQuestion(text) || isSizeQuestion(text) || isShopLocationQuestion(text) || isDeliveryDaysQuestion(text) || isShipDateQuestion(text) || isTrackingQuestion(text)) return false;
   if(s.includes('ค่าส่ง') || s.includes('ปลายทาง') || s.includes('กางเกง') || s.includes('หน้าร้าน') || s.includes('กระเป๋า') || s.includes('โปร') || s.includes('189') || hasOldPromo239Mention(text) || s.includes('กระโจม') || s.includes('กะโจม')) return false;
-  if(s.includes('มีสีอะไร') || s.includes('มีกี่สี') || s.includes('มีอะไรบ้าง') || s.includes('มีแขน')) return false;
+  if(s.includes('มีสีอะไร') || s.includes('มีกี่สี') || s.includes('มีกีสี') || s.includes('มีกี่ลาย') || s.includes('มีกีลาย') || s.includes('มีอะไรบ้าง') || s.includes('มีแขน')) return false;
   // ข้อ 3 เดิม ("ไม่มีสีชมพูหรือค่ะ แบบระบายแขน") ปล่อยให้ 7.16 เดิมจัดการต่อ
   if(s.includes('ไม่มีสี')) return false;
   const directStockPhrases = [
@@ -3266,13 +3389,14 @@ async function saveTrackingProfile(senderId, patch){
       phone: patch.phone || existing.phone || '',
       phone2: patch.phone2 || existing.phone2 || '',
       name: patch.name || existing.name || '',
+      address: patch.address || existing.address || '',
       addressSentAt: patch.addressSentAt || existing.addressSentAt || 0,
       doneAt: patch.doneAt || existing.doneAt || 0,
       addressDateText: patch.addressDateText || existing.addressDateText || '',
       trackingNumber: patch.trackingNumber || existing.trackingNumber || '',
       courier: patch.courier || existing.courier || ''
     };
-    if(!merged.phone && !merged.addressDateText && !merged.name && !merged.trackingNumber) return;
+    if(!merged.phone && !merged.address && !merged.addressDateText && !merged.name && !merged.trackingNumber) return;
     const serialized = JSON.stringify(merged);
     const prevCached = TRACK_PROFILE_CACHE.get(sid);
     setBoundedMap(TRACK_PROFILE_CACHE, sid, { data: Object.assign({}, merged), json: serialized, at: Date.now() });
@@ -4709,7 +4833,7 @@ function isPureGreetingForFastDelay(text, history){
   if(!text) return false;
   const s = normalizeText(text).trim().toLowerCase();
   if(!s) return false;
-  if(isTrackingQuestion(text) || hasTrackingHint(text) || isMissingItemComplaint(text) || isWrongOrDefectComplaint(text) || isNeedsAdminDirect(text) || isStockAvailabilityQuestion(text) || hasComplaintHint(text) || isReceivedOrderFeedback(text) || isReturnedOrRejectedParcelNotice(text) || isWantChooseColorQuestion(text) || !!isOldPromo189Question(text)) return false;
+  if(isTrackingQuestion(text) || hasTrackingHint(text) || isMissingItemComplaint(text) || isWrongOrDefectComplaint(text) || isNeedsAdminDirect(text) || isStockAvailabilityQuestion(text) || hasComplaintHint(text) || isReceivedOrderFeedback(text) || isReturnedOrRejectedParcelNotice(text) || isWantChooseColorQuestion(text) || !!isOldPromo189Question(text) || isStylePriceQuestion(text)) return false;
   if(extractCodes(text).length > 0 || extractPhones(text).length > 0 || hasAddressMarker(text)) return false;
   if(isWantImagesRepeat(text)) return true;
   if((!history || history.length === 0) && s.length <= 20 && !extractQty(text) && extractColors(text).length === 0) return true;
@@ -4748,7 +4872,7 @@ async function finalizeCompletedOrder(senderId, state, userText, pageId, lineOpt
     order.addressSentAt = order.doneAt;
     order.addressDateText = formatThaiShortDate(order.addressSentAt);
   }
-  await saveTrackingProfile(senderId, { phone: order.phone, phone2: order.phone2, name: order.name, addressSentAt: order.addressSentAt, doneAt: order.doneAt, addressDateText: order.addressDateText });
+  await saveTrackingProfile(senderId, { phone: order.phone, phone2: order.phone2, name: order.name, address: order.address, addressSentAt: order.addressSentAt, doneAt: order.doneAt, addressDateText: order.addressDateText });
   clearReadFollowup(senderId);
   history.push({ role: 'user', text: userText }, { role: 'model', text: summary });
   await sendClosing(senderId);
@@ -4838,6 +4962,11 @@ async function handleOneMessaging(messaging){
             console.log('[ADMIN-BACKUP-ASK] Waiting customer reply for backup phone customer=' + customerId);
           }
           await saveState(customerId, stBackup, { silent: true });
+          return;
+        }
+        // ข้ามข้อความอัตโนมัติของระบบ Facebook/Meta (เช่น การ์ดปุ่ม "โทรเลยเพื่อให้ได้รับบริการเร็วขึ้น") เพื่อประหยัด Redis และไม่ปนประวัติแชท
+        if(echoText && (echoText.includes('โทรเลยเพื่อให้ได้รับบริการเร็วขึ้น') || echoText.includes('ไม่สามารถดูข้อความนี้ได้บนแอพ'))){
+          console.log('[ECHO-META-AUTO-SKIP] customer=' + customerId + ' text=' + echoText.slice(0, 60));
           return;
         }
         // ข้อความที่แอดมินพิมพ์เอง (รวมถึงจาก Meta Business Suite / Facebook Web ที่มี app_id ติดมาด้วย)
@@ -5748,7 +5877,7 @@ async function processChatBatch(senderId, items){
       && extractPhones(combinedText).length === 0
       && getPhoneLengthIssue(combinedText) === null
       && !hasAddressMarker(combinedText)
-      && (isDeliveryDaysQuestion(combinedText) || isShipDateQuestion(combinedText) || isFabricQuestion(combinedText) || isSizeQuestion(combinedText) || isCanOpenParcelQuestion(combinedText) || isNotFitReturnQuestion(combinedText) || isShopLocationQuestion(combinedText) || isCodFeeQuestion(combinedText) || isCodAvailabilityQuestion(combinedText) || isReviewOrTruePicQuestion(combinedText));
+      && (isDeliveryDaysQuestion(combinedText) || isShipDateQuestion(combinedText) || isFabricQuestion(combinedText) || isSizeQuestion(combinedText) || isCanOpenParcelQuestion(combinedText) || isNotFitReturnQuestion(combinedText) || isShopLocationQuestion(combinedText) || isCodFeeQuestion(combinedText) || isCodAvailabilityQuestion(combinedText) || isReviewOrTruePicQuestion(combinedText) || !!isOldPromo189Question(combinedText, order.lastTopic, history));
 
     if(!_isPureFaqInterrupt){
       const _corrPhones = extractPhones(combinedText);
@@ -5756,6 +5885,13 @@ async function processChatBatch(senderId, items){
 
       // 1) ตอบยืนยันว่า "ถูก" ในขั้นทวนที่อยู่
       if(order.stage === 'await_address_image_confirm' && isPhoneConfirmYes(combinedText) && !hasAddressMarker(combinedText) && _corrPhones.length === 0 && !_corrPhoneIssue){
+        if(!order.address){
+          order.stage = 'await_address';
+          const repNeedFullAddr = 'รบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘';
+          history.push({ role: 'user', text: combinedText }, { role: 'model', text: '[ยืนยันที่อยู่เดิมแต่ไม่พบข้อมูลในระบบ -> ขอที่อยู่] ' + repNeedFullAddr });
+          await saveState(senderId, state);
+          return await sendText(senderId, repNeedFullAddr);
+        }
         if(!order.phone){
           order.stage = 'await_phone';
           const repAskPhoneImg = 'ขอเบอร์โทรและเบอร์โทรสำรองด้วยจ้าคุณพี่ 🙏';
@@ -6202,11 +6338,17 @@ async function processChatBatch(senderId, items){
 
     // 7.1 ทักแรก / ขอดูรูปซ้ำ (ข้อ 22, 51, 63, 89) — ห้ามส่งรูปสินค้าเด็ดขาดถ้าเป็นการตามของหรือเคสเคลม!
     const isSingleLetterFirst = ['A','B','D','ด'].includes(tr.toUpperCase());
+    const isKrajomColorAsk = order.lastTopic === 'krajom' && (low.includes('สี') || low.includes('ลาย')) && !low.includes('แขนระบาย') && !low.includes('เดรส') && !low.includes('คอกลม');
+    if(isKrajomColorAsk && isWantImagesRepeat(msg)){
+      addTextBubble('krajom_pic', 'ขออภัยค่า กระโจมอกมีรูปเดียว แต่มีหลายสีจ้า คุณพี่สามารถระบุสีที่ต้องการได้เลยค่า😘');
+      matchedFaqInMsg = true;
+      continue;
+    }
     const explicitWelcome = isWantImagesRepeat(msg) && !low.includes('กระโจม') && !low.includes('กะโจม');
     const implicitFirstWelcome = !sentTrackingInBatch && !sentTags.has('claim_missing') && !sentTags.has('claim_defect')
       && !order.skipReviewFollowup && !TRACKING_STAGES.includes(order.stage)
       && history.length === 0 && !isSingleLetterFirst && !hasCodesHere && !hasColorsHere && !hasQtyHere && !hasPhoneOrAddrHere
-      && !isFabricQuestion(msg) && !isSizeQuestion(msg) && !isPriceOrDetailQuestion(msg) && !isStockAvailabilityQuestion(msg) && !isReceivedOrderFeedback(msg) && !isReturnedOrRejectedParcelNotice(msg) && !isWantChooseColorQuestion(msg) && !isOldPromo189Question(msg, order.lastTopic, history) && !low.includes('กระโจม') && !low.includes('กะโจม');
+      && !isFabricQuestion(msg) && !isSizeQuestion(msg) && !isPriceOrDetailQuestion(msg) && !isStockAvailabilityQuestion(msg) && !isReceivedOrderFeedback(msg) && !isReturnedOrRejectedParcelNotice(msg) && !isWantChooseColorQuestion(msg) && !isOldPromo189Question(msg, order.lastTopic, history) && !isStylePriceQuestion(msg) && !low.includes('กระโจม') && !low.includes('กะโจม');
     if(explicitWelcome || implicitFirstWelcome){
       // กันพลาด 100%: ถ้าไม่ใช่คำทัก/ขอดูรูปตรงๆ ให้เช็คกับ Gemini ก่อนว่าเป็นการแจ้งปัญหาสินค้าหรือการตามของหรือไม่
       if(!explicitWelcome && tr.length >= 5){
@@ -6429,13 +6571,13 @@ async function processChatBatch(senderId, items){
     }
 
     // 7.17 ข้อ 20, 22, 81: ราคามีแขน (= เดรสคอกลมแขนสั้น) / ราคาไม่มีแขน (= แขนระบาย) / แจ้งรุ่นแบบไม่มีจำนวน
-    if(low.includes('ราคาไม่มีแขน') || (low.includes('ไม่มีแขน') && low.includes('ราคา'))){
+    if(low.includes('ราคาไม่มีแขน') || (low.includes('ไม่มีแขน') && low.includes('ราคา')) || (!hasCodesHere && !hasColorsHere && !hasQtyHere && isSleevelessOrRuffleStyle(msg) && hasPriceAskKeyword(msg))){
       order.preferredType = 'ชุดนอนแขนระบาย';
       addTextBubble('sleeveless_price', 'มีจ้า แบบไม่มีแขนจะเป็นชุดนอนแขนระบาย ชุดละ 69.- สั่ง 4 ชุดส่งฟรีจ้า ระบุสีได้เลยค่า🥰');
       matchedFaqInMsg = true;
       continue;
     }
-    if(low.includes('ราคามีแขน') || (isSleevedDressStyle(msg) && low.includes('ราคา'))){
+    if(low.includes('ราคามีแขน') || (isSleevedDressStyle(msg) && low.includes('ราคา')) || (!hasCodesHere && !hasColorsHere && !hasQtyHere && isSleevedDressStyle(msg) && hasPriceAskKeyword(msg))){
       order.preferredType = 'ชุดเดรสคอกลมแขนสั้น';
       addTextBubble('sleeved_price', 'มีจ้า แบบมีแขนจะเป็นชุดเดรสคอกลมแขนสั้น ชุดละ 69.- สั่ง 4 ชุดส่งฟรีจ้า ระบุสีได้เลยค่า🥰');
       matchedFaqInMsg = true;
