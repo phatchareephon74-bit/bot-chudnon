@@ -2485,6 +2485,12 @@ function appendHistoryMerged(history, role, text){
     history.push({ role: role, text: clean });
   }
 }
+function isAdminShiftPauseCommand(text){
+  if(!text) return false;
+  const s = normalizeText(String(text)).toLowerCase().trim();
+  if(!s || s.length > 30) return false;
+  return ['กะบ่าย','กะเช้า','กะดึก','กะเย็น'].some(function(w){ return s.includes(w); });
+}
 function isAdminNoFollowupHandover(text){
   if(!text) return false;
   const s = normalizeText(String(text)).toLowerCase().trim();
@@ -3159,20 +3165,23 @@ async function isBotPaused(senderId){
     return false;
   }
 }
-async function pauseBotForUser(senderId){
+async function pauseBotForUser(senderId, reasonLabel){
   try{
     const sid = String(senderId || '');
+    const label = String(reasonLabel || 'stop').trim().slice(0, 30);
     setBoundedMap(PAUSE_MEM_CACHE, sid, { paused: true, at: Date.now() });
+    setBoundedMap(ADMIN_HANDOVER_NO_FOLLOWUP, sid, Date.now());
     await redis.set('bot:pause:' + sid, String(Date.now()), { ex: MEMORY_SECONDS });
     clearReadFollowup(sid);
-    LAST_CONTROL = { time: new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }), action: 'ปิดบอทชั่วคราว 72 ชม. (stop)', customerId: sid };
-    console.log('[PAUSE] Admin paused bot for customer=' + sid + ' for 72h');
+    LAST_CONTROL = { time: new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }), action: 'ปิดบอทชั่วคราว 72 ชม. (' + label + ')', customerId: sid };
+    console.log('[PAUSE] Admin paused bot (' + label + ') for customer=' + sid + ' for 72h');
   } catch(e){ console.log('pause set error', e.message); }
 }
 async function resumeBotForUser(senderId){
   try{
     const sid = String(senderId || '');
     setBoundedMap(PAUSE_MEM_CACHE, sid, { paused: false, at: Date.now() });
+    ADMIN_HANDOVER_NO_FOLLOWUP.delete(sid);
     await redis.del('bot:pause:' + sid);
     LAST_CONTROL = { time: new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }), action: 'เปิดบอทแล้ว (on)', customerId: sid };
     console.log('[RESUME] Admin resumed bot for customer=' + sid);
@@ -5006,9 +5015,10 @@ async function handleOneMessaging(messaging){
       const echoAtts = (messaging.message.attachments) || [];
       const hasNonStickerAtt = echoAtts.some(function(a){ return a && a.payload && !a.payload.sticker_id; });
       if(customerId){
-        if(echoLower === 'stop' || echoLower === '/stop' || echoLower === 'ปิดบอท'){
+        const isShiftPause = isAdminShiftPauseCommand(echoText);
+        if(echoLower === 'stop' || echoLower === '/stop' || echoLower === 'ปิดบอท' || isShiftPause){
           clearChatBatch(customerId);
-          await pauseBotForUser(customerId);
+          await pauseBotForUser(customerId, isShiftPause ? echoText : 'stop');
           return;
         }
         if(echoLower === 'on' || echoLower === '/on' || echoLower === 'เปิดบอท'){
