@@ -4774,10 +4774,11 @@ function buildPendingStageFollowup(order){
     const hasItems = (order.qty && order.qty > 0) || (order.codes && order.codes.length) || (order.colors && order.colors.length) || (order.dressColors && order.dressColors.length) || (order.krajomQty && order.krajomQty > 0);
     if(hasItems){
       const qty = order.qty || ((order.codes ? order.codes.length : 0) + (order.colors ? order.colors.length : 0) + (order.dressColors ? order.dressColors.length : 0) + (order.krajomQty || 0));
-      const calc = calcOrderTotal(Object.assign({}, order, { qty: qty }));
-      const total = order.total || calc.total;
+      const isRemFollow = !!(order.address && order.remote);
+      const calc = calcOrderTotal(Object.assign({}, order, { qty: qty }), isRemFollow);
+      const total = calc.total;
       const prodLine = formatCodesByProduct(order.codes, order.colors, order);
-      const freeTxt = (qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
+      const freeTxt = (qty >= 4 && !isRemFollow) ? 'ส่งฟรีจ้า' : 'จ้า';
       return prodLine + ' รวม ' + qty + ' ชุด = ' + total + '.-' + freeTxt + '\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
     }
     return 'รบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘';
@@ -5308,6 +5309,7 @@ async function processChatBatch(senderId, items){
       order.capiSent = false;
       order.lineSent = false;
       order.reviewFollowupSent = false;
+      order.remote = false;
       order.remoteImagesSent = false;
       order.declined = false;
       order.slipVerified = false;
@@ -5337,9 +5339,12 @@ async function processChatBatch(senderId, items){
       const dColorLen = (order.dressColors && order.dressColors.length) ? order.dressColors.length : 0;
       if(combinedText && isCODChoice(combinedLower)) order.payment = 'cod';
       order.qty = order.codes.length + colorLen + dColorLen + (order.krajomQty || 0);
-      const calc = calcOrderTotal(order);
+      // กำลังขอที่อยู่ใหม่ ยังไม่บวกพื้นที่ห่างไกล +50 ล่วงหน้า (จะไปตรวจจริงตอนลูกค้าส่งที่อยู่เข้ามาใน proceedAfterAddress)
+      order.remote = false;
+      order.remoteImagesSent = false;
+      const calc = calcOrderTotal(order, false);
       order.total = calc.total;
-      const freeTxt = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
+      const freeTxt = (order.qty >= 4) ? 'ส่งฟรีจ้า' : 'จ้า';
       const prodLine = formatCodesByProduct(order.codes, order.colors, order);
       let reply = prodLine + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + freeTxt + '\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
       if(noCodeCount > 0){
@@ -5507,10 +5512,12 @@ async function processChatBatch(senderId, items){
       order.qty = builtCodes.length + (order.krajomQty || 0);
       order.pendingBareCodes = [];
       order.pendingPrefix = '';
-      const calcP = calcOrderTotal(order);
+      order.remote = false;
+      order.remoteImagesSent = false;
+      const calcP = calcOrderTotal(order, false);
       order.total = calcP.total;
       const prodP = formatCodesByProduct(order.codes, order.colors, order);
-      const freeTxtP = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
+      const freeTxtP = (order.qty >= 4) ? 'ส่งฟรีจ้า' : 'จ้า';
       const replyP = 'ได้เลยจ้า\n' + prodP + ' รวม ' + order.qty + ' ชุด = ' + calcP.total + '.-' + freeTxtP + '\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
       order.stage = 'await_address';
       addTextBubble('order_summary', replyP);
@@ -6936,10 +6943,14 @@ async function processChatBatch(senderId, items){
     if((order.qty && order.qty > 0) || (order.codes && order.codes.length) || (order.colors && order.colors.length)){
       const _qty = order.qty || (order.codes && order.codes.length) || (order.colors && order.colors.length) || 0;
       order.qty = _qty;
-      const _calc = calcOrderTotal(order);
+      if(!order.address){
+        order.remote = false;
+        order.remoteImagesSent = false;
+      }
+      const _calc = calcOrderTotal(order, !!(order.address && order.remote));
       order.total = _calc.total;
       const _prodLine = formatCodesByProduct(order.codes, order.colors, order);
-      const _freeTxt = (_qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
+      const _freeTxt = (_qty >= 4 && !(order.address && order.remote)) ? 'ส่งฟรีจ้า' : 'จ้า';
       const _reply2 = _prodLine + ' รวม ' + _qty + ' ชุด = ' + _calc.total + '.-' + _freeTxt + '\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
       order.stage = 'await_address';
       await sendText(senderId, _reply2);
@@ -7175,6 +7186,7 @@ async function processChatBatch(senderId, items){
       order.capiSent = false;
       order.lineSent = false;
       order.reviewFollowupSent = false;
+      order.remote = false;
       order.remoteImagesSent = false;
       order.declined = false;
       order.slipVerified = false;
@@ -7222,6 +7234,13 @@ async function processChatBatch(senderId, items){
     order.awaitingMissingCodes = false;
     if(isCOD(userText)) order.payment = 'cod';
     else if(isTransfer(userText)) order.payment = 'transfer';
+    const _keepAddrCodes = _isAddCodes && order.phone && order.address && order.stage !== 'done';
+    if(!_keepAddrCodes){
+      order.remote = false;
+      order.remoteImagesSent = false;
+    } else {
+      order.remote = isRemote(order.address);
+    }
     const calc = calcOrderTotal(order);
     order.total = calc.total;
     const prod = formatCodesByProduct(order.codes, order.colors, order);
@@ -7229,7 +7248,7 @@ async function processChatBatch(senderId, items){
     const mentionedTotalC = extractCustomerMentionedTotal(userText);
     const priceFixMsgC = (mentionedTotalC && mentionedTotalC !== calc.total) ? (calc.total + '.-จ้า คุณพี่ ไม่ใช่ ' + mentionedTotalC + '.-ค่า') : '';
     let reply = '';
-    if(_isAddCodes && order.phone && order.address && order.stage !== 'done'){
+    if(_keepAddrCodes){
       const remoteTxt = order.remote ? ' (รวมพื้นที่ห่างไกล +50.-)' : '';
       reply = 'ได้เลยจ้า\n' + prod + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + freeTxt + remoteTxt + '\n\nคุณพี่สะดวกปลายทางหรือโอนดีจ้ะ😘';
       order.stage = 'await_payment';
@@ -7259,6 +7278,7 @@ async function processChatBatch(senderId, items){
       order.capiSent = false;
       order.lineSent = false;
       order.reviewFollowupSent = false;
+      order.remote = false;
       order.remoteImagesSent = false;
       order.declined = false;
       order.slipVerified = false;
@@ -7301,12 +7321,19 @@ async function processChatBatch(senderId, items){
     const _prevDressLenC = (order.dressColors && order.dressColors.length) ? order.dressColors.length : 0;
     const _prevKrajomC = order.krajomQty || 0;
     order.qty = _prevCodesLenC + _prevColorsLenC + _prevDressLenC + _prevKrajomC;
+    const _keepAddrColors = _isAddColors && order.phone && order.address && order.stage !== 'done';
+    if(!_keepAddrColors){
+      order.remote = false;
+      order.remoteImagesSent = false;
+    } else {
+      order.remote = isRemote(order.address);
+    }
     const _prodLineC = formatCodesByProduct(order.codes, order.colors, order);
     const _calc = calcOrderTotal(order);
     order.total = _calc.total;
     const _freeTxt = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีค่า' : 'จ้า';
     let _replyColor = '';
-    if(_isAddColors && order.phone && order.address && order.stage !== 'done'){
+    if(_keepAddrColors){
       const _remoteTxtC = order.remote ? ' (รวมพื้นที่ห่างไกล +50.-)' : '';
       _replyColor = _prodLineC + '  รวม ' + order.qty + ' ชุด = ' + _calc.total + '.-' + _freeTxt + _remoteTxtC + '\n\nคุณพี่สะดวกปลายทางหรือโอนดีจ้ะ😘';
       order.stage = 'await_payment';
@@ -7333,6 +7360,7 @@ async function processChatBatch(senderId, items){
       order.capiSent = false;
       order.lineSent = false;
       order.reviewFollowupSent = false;
+      order.remote = false;
       order.remoteImagesSent = false;
       order.declined = false;
       order.slipVerified = false;
@@ -7402,6 +7430,13 @@ async function processChatBatch(senderId, items){
     }
     if(isCOD(userText)) order.payment = 'cod';
     else if(isTransfer(userText)) order.payment = 'transfer';
+    const _keepAddrQty = _isAddQty && order.phone && order.address && order.stage !== 'done';
+    if(!_keepAddrQty){
+      order.remote = false;
+      order.remoteImagesSent = false;
+    } else {
+      order.remote = isRemote(order.address);
+    }
     const calc = calcOrderTotal(order);
     order.total = calc.total;
     const _freeTxtQ = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
