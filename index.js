@@ -68,6 +68,9 @@ const READ_FOLLOWUP_MS = 10 * 60 * 1000;
 const PHONE_CONFIRM_TIMEOUT_MS = Math.max(10000, Number(process.env.PHONE_CONFIRM_TIMEOUT_MS) || (23 * 60 * 60 * 1000 + 45 * 60 * 1000));
 const PHONE_CONFIRM_SCAN_MS = PHONE_CONFIRM_TIMEOUT_MS <= 5 * 60 * 1000 ? (15 * 1000) : (5 * 60 * 1000);
 const PENDING_PHONE_CONFIRM_KEY = 'bot:pending_phone_confirm';
+// ชะลอส่งสรุปออเดอร์เข้ากลุ่ม LINE หลังสรุปงาน 10 นาที (ปรับได้ผ่าน Env LINE_ORDER_DELAY_MS)
+const LINE_ORDER_DELAY_MS = (process.env.LINE_ORDER_DELAY_MS !== undefined && process.env.LINE_ORDER_DELAY_MS !== '') ? Math.max(0, Number(process.env.LINE_ORDER_DELAY_MS) || 0) : (10 * 60 * 1000);
+const PENDING_LINE_ORDER_KEY = 'bot:pending_line_orders';
 const BACKUP_PHONE_OK_REPLY = 'ได้เลยจ้า🙏';
 const BACKUP_PHONE_ADDED_REPLY = 'ได้เลยจ้า เพิ่มเบอร์สำรองให้ค่า🙏';
 const IMAGE_CACHE_SECONDS = 180 * 24 * 60 * 60;
@@ -2479,6 +2482,12 @@ async function saveState(senderId, state, opts){
       setBoundedMap(LAST_BOT_REPLY_AT, sid, recordedBotTime);
     }
     await trackPendingPhoneConfirm(sid, state.order);
+    if(state.order && (PENDING_LINE_ORDERS.has(sid) || state.order.linePending) && (state.order.stage !== 'done' || state.order.declined || state.order.lineSent)){
+      const hadPendingFlag = !!state.order.linePending;
+      state.order.linePending = false;
+      state.order.linePendingAt = 0;
+      await removePendingLineOrder(sid, hadPendingFlag);
+    }
     const compactState = { history: (state.history || []).slice(-14), order: state.order || { qty: 0, codes: [], stage: 'idle' } };
     const serialized = JSON.stringify(compactState);
     const prevCached = STATE_MEM_CACHE.get(sid);
@@ -3187,6 +3196,7 @@ async function pauseBotForUser(senderId, reasonLabel){
     setBoundedMap(ADMIN_HANDOVER_NO_FOLLOWUP, sid, Date.now());
     await redis.set('bot:pause:' + sid, String(Date.now()), { ex: MEMORY_SECONDS });
     clearReadFollowup(sid);
+    await removePendingLineOrder(sid);
     LAST_CONTROL = { time: new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }), action: 'ปิดบอทชั่วคราว 72 ชม. (' + label + ')', customerId: sid };
     console.log('[PAUSE] Admin paused bot (' + label + ') for customer=' + sid + ' for 72h');
   } catch(e){ console.log('pause set error', e.message); }
@@ -3702,6 +3712,176 @@ async function sendOrderToLineGroup(summaryText, order, opts){
 async function sendLineAlert(alertText){
   return await sendOrderToLineGroup(alertText, null, { force: true });
 }
+const PENDING_LINE_ORDERS = new Map();
+const LINE_ORDER_TIMERS = new Map();
+
+function clearPendingLineOrderTimer(senderId){
+  const sid = String(senderId || '');
+  if(LINE_ORDER_TIMERS.has(sid)){
+    clearTimeout(LINE_ORDER_TIMERS.get(sid));
+    LINE_ORDER_TIMERS.delete(sid);
+  }
+}
+async function removePendingLineOrder(senderId, forceRedis){
+  const sid = String(senderId || '');
+  if(!sid) return;
+  clearPendingLineOrderTimer(sid);
+  const hadLocal = PENDING_LINE_ORDERS.delete(sid);
+  if(hadLocal || forceRedis){
+    try{ await redis.hdel(PENDING_LINE_ORDER_KEY, sid); } catch(e){ console.log('[LINE-DELAY] hdel err', e.message); }
+  }
+}
+function armPendingLineOrderTimer(senderId, payload){
+  const sid = String(senderId || '');
+  if(!sid || !payload) return;
+  clearPendingLineOrderTimer(sid);
+  const remaining = Math.max(1000, (Number(payload.sendAt || 0) - Date.now()));
+  const delay = Math.min(remaining, 2147483000);
+  LINE_ORDER_TIMERS.set(sid, setTimeout(function(){
+    LINE_ORDER_TIMERS.delete(sid);
+    flushPendingLineOrderIfDue(sid, payload.createdAt);
+  }, delay));
+}
+async function schedulePendingLineOrder(senderId, order, summaryText, opts){
+  const sid = String(senderId || '');
+  if(!sid || !summaryText) return { ok: false, reason: 'empty_summary' };
+  if(LINE_ORDER_DELAY_MS <= 0){
+    await removePendingLineOrder(sid, !!(order && order.linePending));
+    if(order){ order.linePending = false; order.linePendingAt = 0; }
+    return await sendOrderToLineGroup(summaryText, order, opts || null);
+  }
+  const now = Date.now();
+  const payload = {
+    summary: String(summaryText),
+    prefix: (opts && opts.prefix) ? String(opts.prefix) : '',
+    force: !!(opts && opts.force),
+    sendAt: now + LINE_ORDER_DELAY_MS,
+    createdAt: now,
+    doneAt: Number((order && order.doneAt) || now),
+    retries: 0
+  };
+  if(order){
+    order.lineSent = false;
+    order.linePending = true;
+    order.linePendingAt = now;
+  }
+  PENDING_LINE_ORDERS.set(sid, payload);
+  armPendingLineOrderTimer(sid, payload);
+  try{
+    await redis.hset(PENDING_LINE_ORDER_KEY, { [sid]: JSON.stringify(payload) });
+  } catch(e){
+    console.log('[LINE-DELAY] hset err', e.message);
+  }
+  const waitLabel = LINE_ORDER_DELAY_MS >= 60000 ? (Math.round(LINE_ORDER_DELAY_MS / 60000) + ' นาที') : (Math.round(LINE_ORDER_DELAY_MS / 1000) + ' วินาที');
+  const nowStr = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+  const activeGrp = sanitizeLineTargetId(LINE_GROUP_ID) || sanitizeLineTargetId(AUTO_LINE_GROUP_ID) || '-';
+  LAST_LINE = {
+    time: nowStr,
+    status: 'รอชะลอส่งเข้ากลุ่ม LINE (' + waitLabel + ') ⏳',
+    groupId: activeGrp,
+    detail: (payload.prefix ? (payload.prefix + ' ') : '') + String(summaryText).slice(0, 70).replace(/\n/g, ' ')
+  };
+  console.log('[LINE-DELAY] Scheduled LINE push in ' + waitLabel + ' for customer=' + sid);
+  return { ok: true, delayed: true, sendAt: payload.sendAt };
+}
+async function flushPendingLineOrderIfDue(senderId, expectedCreatedAt){
+  const sid = String(senderId || '');
+  if(!sid) return;
+  const currentPending = PENDING_LINE_ORDERS.get(sid);
+  if(!currentPending || (expectedCreatedAt && currentPending.createdAt !== expectedCreatedAt)){
+    return;
+  }
+  if(chatBatchLock.has(sid) || chatBatchTimers.has(sid)){
+    clearPendingLineOrderTimer(sid);
+    LINE_ORDER_TIMERS.set(sid, setTimeout(function(){
+      LINE_ORDER_TIMERS.delete(sid);
+      flushPendingLineOrderIfDue(sid, expectedCreatedAt);
+    }, 35 * 1000));
+    console.log('[LINE-DELAY] Customer is typing/batching -> deferred 35s customer=' + sid);
+    return;
+  }
+  if(await isBotPaused(sid)){
+    console.log('[LINE-DELAY] Skipped (bot paused) customer=' + sid);
+    await removePendingLineOrder(sid, true);
+    return;
+  }
+  chatBatchLock.add(sid);
+  try{
+    const pending = PENDING_LINE_ORDERS.get(sid);
+    if(!pending || (expectedCreatedAt && pending.createdAt !== expectedCreatedAt)){
+      return;
+    }
+    if(Date.now() < Number(pending.sendAt || 0) - 1000){
+      armPendingLineOrderTimer(sid, pending);
+      return;
+    }
+    const st = await getState(sid);
+    const o = st.order || {};
+    const changedOrCancelled = !!o.declined || o.stage !== 'done' || (!pending.force && !!o.lineSent) || (o.doneAt && pending.doneAt && Number(o.doneAt) !== Number(pending.doneAt));
+    if(changedOrCancelled){
+      console.log('[LINE-DELAY] Cancelled before push (stage=' + o.stage + ' declined=' + (!!o.declined) + ' lineSent=' + (!!o.lineSent) + ') customer=' + sid);
+      await removePendingLineOrder(sid, true);
+      o.linePending = false;
+      o.linePendingAt = 0;
+      await saveState(sid, st, { silent: true });
+      return;
+    }
+    const summaryToSend = pending.summary || formatOrderSummary(o);
+    const r = await sendOrderToLineGroup(summaryToSend, o, { force: !!pending.force, prefix: pending.prefix || '' });
+    if(r && r.ok){
+      await removePendingLineOrder(sid, true);
+      o.lineSent = true;
+      o.linePending = false;
+      o.linePendingAt = 0;
+      await saveState(sid, st, { silent: true });
+      console.log('[LINE-DELAY] Delayed LINE push completed OK customer=' + sid);
+      return;
+    }
+    const isPermanentSkip = r && (r.reason === 'missing_token' || r.reason === 'missing_group_id' || r.reason === 'empty_summary');
+    if(!isPermanentSkip && (pending.retries || 0) < 3){
+      pending.retries = (pending.retries || 0) + 1;
+      pending.sendAt = Date.now() + 60 * 1000;
+      PENDING_LINE_ORDERS.set(sid, pending);
+      armPendingLineOrderTimer(sid, pending);
+      console.log('[LINE-DELAY] Push failed -> retry #' + pending.retries + ' in 60s customer=' + sid);
+      return;
+    }
+    await removePendingLineOrder(sid, true);
+    o.linePending = false;
+    o.linePendingAt = 0;
+    await saveState(sid, st, { silent: true });
+  } catch(err){
+    console.log('[LINE-DELAY] flush err customer=' + sid, err.message);
+  } finally {
+    chatBatchLock.delete(sid);
+  }
+}
+async function scanPendingLineOrdersOnBoot(){
+  try{
+    const raw = await redis.hgetall(PENDING_LINE_ORDER_KEY);
+    if(!raw || typeof raw !== 'object') return;
+    const now = Date.now();
+    for(const sid of Object.keys(raw)){
+      let payload = raw[sid];
+      if(typeof payload === 'string'){
+        try{ payload = JSON.parse(payload); } catch(e){ payload = null; }
+      }
+      if(!payload || !payload.summary || !payload.sendAt){
+        try{ await redis.hdel(PENDING_LINE_ORDER_KEY, sid); } catch(e){}
+        continue;
+      }
+      PENDING_LINE_ORDERS.set(sid, payload);
+      if(now >= Number(payload.sendAt)){
+        await flushPendingLineOrderIfDue(sid, payload.createdAt);
+      } else {
+        armPendingLineOrderTimer(sid, payload);
+      }
+    }
+  } catch(e){
+    console.log('[LINE-DELAY] boot scan err', e.message);
+  }
+}
+setTimeout(scanPendingLineOrdersOnBoot, 10 * 1000);
 async function sendSlipToLineGroup(slipInfo, order, senderId, opts){
   const nowStr = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
   try{
@@ -4662,7 +4842,7 @@ app.get('/', function(req,res){
     + '<div class="box"><b>Status:</b> <span class="ok">Bot is running (เพจจริง)</span><br><b>Page Name:</b> ' + escHtml(LINE_TRACKING_PAGE_NAME) + '<br><b>Started:</b> ' + escHtml(STARTED_AT) + ' (Bangkok)<br><b>Uptime:</b> ' + upMin + ' นาที<br><b>BASE_URL:</b> <code>' + escHtml(BASE_URL) + '</code><br><b>GITHUB_IMAGES_BASE:</b> <code>' + escHtml(GITHUB_IMAGES_BASE) + '</code><br><b>COMMENT_LINK:</b> <code>' + escHtml(COMMENT_LINK) + '</code></div>'
     + '<div class="box"><b>Page ID ล่าสุด:</b> <code>' + escHtml(LAST_EVENT.pageId || 'ยังไม่มีข้อความเข้า') + '</code><br><b>Sender ID ล่าสุด:</b> <code>' + escHtml(LAST_EVENT.senderId || 'ยังไม่มีข้อความเข้า') + '</code><br><b>ข้อความล่าสุด:</b> ' + escHtml(LAST_EVENT.text) + '<br><b>เวลา:</b> ' + escHtml(LAST_EVENT.time) + '<br><b>ข้อความทั้งหมด:</b> ' + LAST_EVENT.count + ' ข้อความ</div>'
     + '<div class="box"><b>สถานะการส่งรูป (Images):</b><br><b>รูปต้อนรับทั้งหมด:</b> ' + IMAGE_ORDER.length + ' รูป (ส่งทีละ ' + WELCOME_IMAGE_BATCH_SIZE + ' รูป | รูปอื่นส่งทีละ 1 รูป)<br><b>สถานะล่าสุด:</b> ' + escHtml(LAST_IMAGE.status) + ' (' + escHtml(LAST_IMAGE.time) + ')<br><b>ไฟล์ล่าสุด:</b> <code>' + escHtml(LAST_IMAGE.file) + '</code> &nbsp;|&nbsp; <b>วิธีส่ง:</b> <code>' + escHtml(LAST_IMAGE.method) + '</code><br><b>รายละเอียด:</b> <code>' + escHtml(LAST_IMAGE.detail) + '</code><br><b>ส่งรูปสะสม:</b> ' + (STATS.sentImages || 0) + ' รูป</div>'
-    + '<div class="box"><b>สรุปออเดอร์เข้ากลุ่ม LINE:</b><br><b>LINE Webhook URL:</b> <code>' + escHtml(BASE_URL + '/line-webhook') + '</code><br><b>Group ID ที่ใช้งานอยู่:</b> <code>' + escHtml(activeLineGroup || 'ยังไม่มี (เชิญบอทเข้ากลุ่ม LINE แล้วพิมพ์ทัก 1 ครั้ง)') + '</code><br><b>สถานะล่าสุด:</b> ' + escHtml(LAST_LINE.status) + ' (' + escHtml(LAST_LINE.time) + ')<br><b>รายละเอียด:</b> <code>' + escHtml(LAST_LINE.detail) + '</code><br><b>ส่งเข้ากลุ่มสะสม:</b> ' + (STATS.lineSent || 0) + ' ออเดอร์</div>'
+    + '<div class="box"><b>สรุปออเดอร์เข้ากลุ่ม LINE:</b><br><b>LINE Webhook URL:</b> <code>' + escHtml(BASE_URL + '/line-webhook') + '</code><br><b>Group ID ที่ใช้งานอยู่:</b> <code>' + escHtml(activeLineGroup || 'ยังไม่มี (เชิญบอทเข้ากลุ่ม LINE แล้วพิมพ์ทัก 1 ครั้ง)') + '</code><br><b>ชะลอก่อนลงกลุ่ม:</b> ' + (LINE_ORDER_DELAY_MS >= 60000 ? (Math.round(LINE_ORDER_DELAY_MS / 60000) + ' นาที') : ((LINE_ORDER_DELAY_MS / 1000) + ' วินาที')) + ' &nbsp;|&nbsp; <b>คิวรอลงกลุ่มตอนนี้:</b> ' + PENDING_LINE_ORDERS.size + ' ออเดอร์<br><b>สถานะล่าสุด:</b> ' + escHtml(LAST_LINE.status) + ' (' + escHtml(LAST_LINE.time) + ')<br><b>รายละเอียด:</b> <code>' + escHtml(LAST_LINE.detail) + '</code><br><b>ส่งเข้ากลุ่มสะสม:</b> ' + (STATS.lineSent || 0) + ' ออเดอร์</div>'
     + '<div class="box"><b>ส่งสลิปโอนเงินเข้ากลุ่ม LINE (โทนี่ ส่งสลิป):</b><br><b>LINE Slip Webhook URL:</b> <code>' + escHtml(BASE_URL + '/line-slip-webhook') + '</code><br><b>Slip Group ID ที่ใช้งานอยู่:</b> <code>' + escHtml(activeLineSlipGroup || 'ยังไม่มี (เชิญบอทเข้ากลุ่มสลิปแล้วพิมพ์ทัก 1 ครั้ง หรือใส่ LINE_SLIP_GROUP_ID)') + '</code><br><b>สถานะล่าสุด:</b> ' + escHtml(LAST_LINE_SLIP.status) + ' (' + escHtml(LAST_LINE_SLIP.time) + ')<br><b>รายละเอียด:</b> <code>' + escHtml(LAST_LINE_SLIP.detail) + '</code><br><b>ส่งสลิปสะสม:</b> ' + (STATS.lineSlipSent || 0) + ' สลิป</div>'
     + '<div class="box"><b>แจ้งตามของเข้ากลุ่ม LINE (บี้ ตามของ):</b><br><b>LINE Tracking Webhook URL:</b> <code>' + escHtml(BASE_URL + '/line-tracking-webhook') + '</code><br><b>Tracking Group ID ที่ใช้งานอยู่:</b> <code>' + escHtml(activeLineTrackingGroup || 'ยังไม่มี (เชิญบอท บี้ ตามของ เข้ากลุ่มแล้วพิมพ์ทัก 1 ครั้ง หรือใส่ LINE_TRACKING_GROUP_ID)') + '</code><br><b>สถานะล่าสุด:</b> ' + escHtml(LAST_LINE_TRACKING.status) + ' (' + escHtml(LAST_LINE_TRACKING.time) + ')<br><b>รายละเอียด:</b> <code>' + escHtml(LAST_LINE_TRACKING.detail) + '</code><br><b>ส่งแจ้งตามของสะสม:</b> ' + (STATS.lineTrackingSent || 0) + ' ครั้ง</div>'
     + '<div class="box"><b>แจ้งคำถามที่ AI ตอบไม่ได้เข้ากลุ่ม LINE:</b><br><b>LINE CanntAnswers Webhook URL:</b> <code>' + escHtml(BASE_URL + '/line-canntanswers-webhook') + '</code><br><b>CanntAnswers Group ID ที่ใช้งานอยู่:</b> <code>' + escHtml(activeLineCanntAnswersGroup || 'ยังไม่มี (เชิญบอทเข้ากลุ่มแล้วพิมพ์ทัก 1 ครั้ง หรือใส่ LINE_CANNTANSWERS_GROUP_ID)') + '</code><br><b>สถานะล่าสุด:</b> ' + escHtml(LAST_LINE_CANNTANSWERS.status) + ' (' + escHtml(LAST_LINE_CANNTANSWERS.time) + ')<br><b>รายละเอียด:</b> <code>' + escHtml(LAST_LINE_CANNTANSWERS.detail) + '</code><br><b>ส่งแจ้งตอบไม่ได้สะสม:</b> ' + (STATS.lineCanntAnswersSent || 0) + ' ครั้ง</div>'
@@ -4682,7 +4862,7 @@ app.get('/check', function(req,res){
   const activeLineSlipGroup = sanitizeLineTargetId(LINE_SLIP_GROUP_ID) || sanitizeLineTargetId(AUTO_LINE_SLIP_GROUP_ID) || null;
   const activeLineTrackingGroup = sanitizeLineTargetId(LINE_TRACKING_GROUP_ID) || sanitizeLineTargetId(AUTO_LINE_TRACKING_GROUP_ID) || null;
   const activeLineCanntAnswersGroup = sanitizeLineTargetId(LINE_CANNTANSWERS_GROUP_ID) || sanitizeLineTargetId(AUTO_LINE_CANNTANSWERS_GROUP_ID) || null;
-  res.json({ ok: true, status: 'Bot is running', startedAt: STARTED_AT, uptimeMinutes: Math.floor((Date.now() - STARTED_MS) / 60000), baseUrl: BASE_URL, githubImagesBase: GITHUB_IMAGES_BASE, commentLink: COMMENT_LINK, lastPageId: LAST_EVENT.pageId || null, lastSenderId: LAST_EVENT.senderId || null, lastText: LAST_EVENT.text, lastTime: LAST_EVENT.time, totalMessages: LAST_EVENT.count, lastImage: LAST_IMAGE, capiSentTotal: STATS.capiSent || 0, lastCapi: LAST_CAPI, lineSentTotal: STATS.lineSent || 0, activeLineGroupId: activeLineGroup, lastLine: LAST_LINE, lineSlipSentTotal: STATS.lineSlipSent || 0, activeLineSlipGroupId: activeLineSlipGroup, lastLineSlip: LAST_LINE_SLIP, lineTrackingSentTotal: STATS.lineTrackingSent || 0, activeLineTrackingGroupId: activeLineTrackingGroup, lastLineTracking: LAST_LINE_TRACKING, lineCanntAnswersSentTotal: STATS.lineCanntAnswersSent || 0, activeLineCanntAnswersGroupId: activeLineCanntAnswersGroup, lastLineCanntAnswers: LAST_LINE_CANNTANSWERS, commentRepliedTotal: STATS.commentReplied || 0, commentPrivateSentTotal: STATS.commentPrivateSent || 0, commentHiddenTotal: STATS.commentHidden || 0, commentAddressCopiedTotal: STATS.commentAddressCopied || 0, lastFeedRaw: LAST_FEED_RAW, lastComment: LAST_COMMENT, followupSentTotal: STATS.followupSent || 0, pendingReadFollowups: readFollowupTimers.size, phoneConfirmTimeoutMs: PHONE_CONFIRM_TIMEOUT_MS, pendingPhoneConfirms: PHONE_CONFIRM_DEADLINES.size, lastControl: LAST_CONTROL, lastFollowup: LAST_FOLLOWUP, env: { hasPageAccessToken: !!PAGE_ACCESS_TOKEN, hasCommentAccessToken: !!process.env.COMMENT_ACCESS_TOKEN, commentReplyDelayMs: COMMENT_REPLY_DELAY_MS, commentTagMention: COMMENT_TAG_MENTION, chatFirstDelayMs: CHAT_FIRST_DELAY_MS, chatBatchDelayMs: CHAT_BATCH_DELAY_MS, pendingChatBatches: chatBatchTimers.size, imageCacheDays: Math.round(IMAGE_CACHE_SECONDS / 86400), imageOrderCount: IMAGE_ORDER.length, hasVerifyToken: !!VERIFY_TOKEN, hasUpstashUrl: !!process.env.UPSTASH_REDIS_REST_URL, hasUpstashToken: !!process.env.UPSTASH_REDIS_REST_TOKEN, hasGeminiKey: !!GEMINI_API_KEY, hasLineToken: !!LINE_CHANNEL_ACCESS_TOKEN, hasLineGroupId: !!activeLineGroup, hasLineSlipToken: !!LINE_SLIP_CHANNEL_ACCESS_TOKEN, hasLineSlipGroupId: !!activeLineSlipGroup, hasLineTrackingToken: !!LINE_TRACKING_CHANNEL_ACCESS_TOKEN, hasLineTrackingGroupId: !!activeLineTrackingGroup, lineTrackingPageName: LINE_TRACKING_PAGE_NAME, hasLineCanntAnswersToken: !!LINE_CANNTANSWERS_CHANNEL_ACCESS_TOKEN, hasLineCanntAnswersGroupId: !!activeLineCanntAnswersGroup, welcomeImageBatchSize: WELCOME_IMAGE_BATCH_SIZE, hasMetaDatasetId: !!META_DATASET_ID, hasMetaCapiToken: !!META_CAPI_TOKEN, hasMetaTestEventCode: !!META_TEST_EVENT_CODE, commentAutoReply: COMMENT_AUTO_REPLY, commentPrivateReply: COMMENT_PRIVATE_REPLY, commentAutoHide: COMMENT_AUTO_HIDE, commentHideNegative: COMMENT_HIDE_NEGATIVE, commentAiModeration: COMMENT_AI_MODERATION, commentHideAddress: COMMENT_HIDE_ADDRESS, commentAddressPublicReply: COMMENT_ADDRESS_PUBLIC_REPLY } });
+  res.json({ ok: true, status: 'Bot is running', startedAt: STARTED_AT, uptimeMinutes: Math.floor((Date.now() - STARTED_MS) / 60000), baseUrl: BASE_URL, githubImagesBase: GITHUB_IMAGES_BASE, commentLink: COMMENT_LINK, lastPageId: LAST_EVENT.pageId || null, lastSenderId: LAST_EVENT.senderId || null, lastText: LAST_EVENT.text, lastTime: LAST_EVENT.time, totalMessages: LAST_EVENT.count, lastImage: LAST_IMAGE, capiSentTotal: STATS.capiSent || 0, lastCapi: LAST_CAPI, lineSentTotal: STATS.lineSent || 0, lineOrderDelayMs: LINE_ORDER_DELAY_MS, pendingLineOrders: PENDING_LINE_ORDERS.size, activeLineGroupId: activeLineGroup, lastLine: LAST_LINE, lineSlipSentTotal: STATS.lineSlipSent || 0, activeLineSlipGroupId: activeLineSlipGroup, lastLineSlip: LAST_LINE_SLIP, lineTrackingSentTotal: STATS.lineTrackingSent || 0, activeLineTrackingGroupId: activeLineTrackingGroup, lastLineTracking: LAST_LINE_TRACKING, lineCanntAnswersSentTotal: STATS.lineCanntAnswersSent || 0, activeLineCanntAnswersGroupId: activeLineCanntAnswersGroup, lastLineCanntAnswers: LAST_LINE_CANNTANSWERS, commentRepliedTotal: STATS.commentReplied || 0, commentPrivateSentTotal: STATS.commentPrivateSent || 0, commentHiddenTotal: STATS.commentHidden || 0, commentAddressCopiedTotal: STATS.commentAddressCopied || 0, lastFeedRaw: LAST_FEED_RAW, lastComment: LAST_COMMENT, followupSentTotal: STATS.followupSent || 0, pendingReadFollowups: readFollowupTimers.size, phoneConfirmTimeoutMs: PHONE_CONFIRM_TIMEOUT_MS, pendingPhoneConfirms: PHONE_CONFIRM_DEADLINES.size, lastControl: LAST_CONTROL, lastFollowup: LAST_FOLLOWUP, env: { hasPageAccessToken: !!PAGE_ACCESS_TOKEN, hasCommentAccessToken: !!process.env.COMMENT_ACCESS_TOKEN, commentReplyDelayMs: COMMENT_REPLY_DELAY_MS, commentTagMention: COMMENT_TAG_MENTION, chatFirstDelayMs: CHAT_FIRST_DELAY_MS, chatBatchDelayMs: CHAT_BATCH_DELAY_MS, pendingChatBatches: chatBatchTimers.size, imageCacheDays: Math.round(IMAGE_CACHE_SECONDS / 86400), imageOrderCount: IMAGE_ORDER.length, hasVerifyToken: !!VERIFY_TOKEN, hasUpstashUrl: !!process.env.UPSTASH_REDIS_REST_URL, hasUpstashToken: !!process.env.UPSTASH_REDIS_REST_TOKEN, hasGeminiKey: !!GEMINI_API_KEY, hasLineToken: !!LINE_CHANNEL_ACCESS_TOKEN, hasLineGroupId: !!activeLineGroup, hasLineSlipToken: !!LINE_SLIP_CHANNEL_ACCESS_TOKEN, hasLineSlipGroupId: !!activeLineSlipGroup, hasLineTrackingToken: !!LINE_TRACKING_CHANNEL_ACCESS_TOKEN, hasLineTrackingGroupId: !!activeLineTrackingGroup, lineTrackingPageName: LINE_TRACKING_PAGE_NAME, hasLineCanntAnswersToken: !!LINE_CANNTANSWERS_CHANNEL_ACCESS_TOKEN, hasLineCanntAnswersGroupId: !!activeLineCanntAnswersGroup, welcomeImageBatchSize: WELCOME_IMAGE_BATCH_SIZE, hasMetaDatasetId: !!META_DATASET_ID, hasMetaCapiToken: !!META_CAPI_TOKEN, hasMetaTestEventCode: !!META_TEST_EVENT_CODE, commentAutoReply: COMMENT_AUTO_REPLY, commentPrivateReply: COMMENT_PRIVATE_REPLY, commentAutoHide: COMMENT_AUTO_HIDE, commentHideNegative: COMMENT_HIDE_NEGATIVE, commentAiModeration: COMMENT_AI_MODERATION, commentHideAddress: COMMENT_HIDE_ADDRESS, commentAddressPublicReply: COMMENT_ADDRESS_PUBLIC_REPLY } });
 });
 app.get('/health', function(req,res){ res.json({ ok: true, uptimeMinutes: Math.floor((Date.now() - STARTED_MS) / 60000) }); });
 app.post('/clear-cache', function(req,res){
@@ -4994,7 +5174,7 @@ async function finalizeCompletedOrder(senderId, state, userText, pageId, lineOpt
   clearReadFollowup(senderId);
   history.push({ role: 'user', text: userText }, { role: 'model', text: summary });
   await sendClosing(senderId);
-  await sendOrderToLineGroup(summary, order, lineOpts || null);
+  await schedulePendingLineOrder(senderId, order, summary, lineOpts || null);
   await sendMetaPurchaseCAPI(senderId, pageId || order.pageId || LAST_PAGE_ID, order);
   await saveState(senderId, state);
 }
@@ -5171,6 +5351,7 @@ async function handleOneMessaging(messaging){
       try{ await redis.del('chat:' + senderId); } catch(e){ console.log('del error', e.message); }
       try{ await redis.del('track:' + senderId); } catch(e){}
       await removePendingPhoneConfirm(senderId);
+      await removePendingLineOrder(senderId, true);
       ADMIN_HANDOVER_NO_FOLLOWUP.delete(String(senderId));
       clearReadFollowup(senderId);
       state.history = [];
@@ -5664,14 +5845,20 @@ async function processChatBatch(senderId, items){
     const prodS = formatCodesByProduct(order.codes, order.colors, order);
     const freeTxtS = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
     if(wasDoneSwap && order.name && order.phone && order.address){
-      // แก้ไขออเดอร์ที่ส่งเข้า LINE ไปแล้ว -> ส่งใบสรุปใหม่พร้อมป้ายเตือนยกเลิกอันก่อนหน้า
+      // แก้ไขออเดอร์หลังสรุปงาน: ถ้ายังไม่ครบ 10 นาทียังไม่ลงกลุ่ม LINE -> รีเซ็ตเวลานับใหม่ 10 นาทีด้วยใบสรุปที่แก้แล้ว (ไม่ต้องติดป้ายยกเลิกอันก่อนหน้า)
       if(!order.fbName){
         await getFacebookUserName(senderId, order, pageId || order.pageId || LAST_PAGE_ID);
       }
+      const wasAlreadySentSwap = !!order.lineSent;
+      const prevPendingSwap = PENDING_LINE_ORDERS.get(String(senderId));
+      const swapPrefix = wasAlreadySentSwap ? '⚠️ [แก้ไขออเดอร์เดิม - ยกเลิกอันก่อนหน้า]' : ((prevPendingSwap && prevPendingSwap.prefix) || '');
+      order.doneAt = Date.now();
+      order.lineSent = false;
       const updatedSum = formatOrderSummary(order);
       addTextBubble('swap_done', 'แก้ไขรหัสให้เรียบร้อยแล้วจ้าคุณพี่😘\n\n' + updatedSum);
       await flushBubbles('[แก้ไขออเดอร์หลังสรุปงาน] ' + updatedSum);
-      await sendOrderToLineGroup(updatedSum, order, { force: true, prefix: '⚠️ [แก้ไขออเดอร์เดิม - ยกเลิกอันก่อนหน้า]' });
+      await schedulePendingLineOrder(senderId, order, updatedSum, { force: !!swapPrefix, prefix: swapPrefix });
+      await saveState(senderId, state, { silent: true });
       return;
     }
     const replySwap = 'แก้ไขให้เรียบร้อยแล้วจ้า\n' + prodS + ' รวม ' + order.qty + ' ชุด = ' + calcS.total + '.-' + freeTxtS + '\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
@@ -5744,14 +5931,23 @@ async function processChatBatch(senderId, items){
   // =========================================================================
   if(order.stage === 'done'){
     if(combinedLower.includes('ยกเลิก')){
+      const wasAlreadySentCancel = !!order.lineSent;
+      const hadPendingCancel = !!order.linePending;
       order.declined = true;
+      order.linePending = false;
+      order.linePendingAt = 0;
+      await removePendingLineOrder(senderId, hadPendingCancel);
       clearReadFollowup(senderId);
       addTextBubble('cancel_done', 'ค่ะ');
       await flushBubbles('[ลูกค้าขอยกเลิกหลังสรุปงาน] ค่ะ');
-      if(!order.fbName){
-        await getFacebookUserName(senderId, order, pageId || order.pageId || LAST_PAGE_ID);
+      if(wasAlreadySentCancel){
+        if(!order.fbName){
+          await getFacebookUserName(senderId, order, pageId || order.pageId || LAST_PAGE_ID);
+        }
+        await sendOrderToLineGroup(formatOrderSummary(order), order, { force: true, prefix: '⚠️ [ลูกค้าขอยกเลิกออเดอร์]' });
+      } else {
+        console.log('[LINE-DELAY] Customer cancelled within 10-min delay window -> skipped LINE cancel notice customer=' + senderId);
       }
-      await sendOrderToLineGroup(formatOrderSummary(order), order, { force: true, prefix: '⚠️ [ลูกค้าขอยกเลิกออเดอร์]' });
       return;
     }
     // ข้อ 41: สรุปงานเสร็จแล้วลูกค้าส่งที่อยู่ซ้ำมาอีก (โดยไม่ได้สั่งเพิ่ม) -> ตอบแค่ "จ้า"
@@ -5781,10 +5977,16 @@ async function processChatBatch(senderId, items){
         }
         const calcAdd = calcOrderTotal(order);
         order.total = calcAdd.total;
+        const wasAlreadySentAdd = !!order.lineSent;
+        const hadPendingAdd = !!order.linePending;
+        const prevPendingAdd = PENDING_LINE_ORDERS.get(String(senderId));
+        await removePendingLineOrder(senderId, hadPendingAdd);
         order.capiSent = false;
         order.lineSent = false;
+        order.linePending = false;
+        order.linePendingAt = 0;
         order.slipVerified = false;
-        order.isLineUpdate = '⚠️ [สั่งเพิ่ม - รวมกับออเดอร์เดิม]';
+        order.isLineUpdate = wasAlreadySentAdd ? '⚠️ [สั่งเพิ่ม - รวมกับออเดอร์เดิม]' : ((prevPendingAdd && prevPendingAdd.prefix) || '');
         const prodAdd = formatCodesByProduct(order.codes, order.colors, order);
         const freeAdd = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
         const remAdd = order.remote ? ' (รวมพื้นที่ห่างไกล +50.-)' : '';
