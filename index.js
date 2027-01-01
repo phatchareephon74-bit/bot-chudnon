@@ -442,7 +442,12 @@ function formatCodesByProduct(codes, colors, orderObj){
 function isReplaceOrder(text){
   if(!text) return false;
   const s = normalizeText(text).toLowerCase();
-  return s.includes('เปลี่ยนเป็น') || s.includes('เพิ่มเป็น') || s.includes('ลดเหลือ') || s.includes('เอาแค่') || s.includes('ขอแค่') || s.includes('ยกเลิกอันเก่า') || s.includes('เอาใหม่');
+  const sNoAddrPhone = s.replace(/เปลี่ยนเบอร์|เปลี่ยนที่อยู่|เปลี่ยนชื่อ|ขอเปลี่ยนเบอร์|ขอเปลี่ยนที่อยู่|ขอเปลี่ยนชื่อ/g, ' ');
+  return [
+    'เปลี่ยนเป็น','เปลียนเป็น','เปลี่ยเป็น','ขอเปลี่ยนทัน','เปลี่ยนทัน','จะเปลี่ยน','ขอเปลี่ยนลาย','ขอเปลี่ยนสี','ขอเปลี่ยนแบบ','ขอเปลี่ยนรหัส','ขอเปลี่ยนรายการ',
+    'เปลี่ยนลาย','เปลี่ยนสี','เปลี่ยนแบบ','เปลี่ยนรหัส','เปลี่ยนรายการ','เปลี่ยนใหม่','แก้รายการ',
+    'เพิ่มเป็น','ลดเหลือ','เอาแค่','ขอแค่','ยกเลิกอันเก่า','เอาใหม่'
+  ].some(function(w){ return sNoAddrPhone.includes(w); });
 }
 function isAddMore(text){
   if(!text) return false;
@@ -713,7 +718,7 @@ function mapStyleTokenToKey(tok){
   if(!tok) return '';
   const t = String(tok).toLowerCase();
   if(t.includes('กระโจม') || t.includes('กะโจม')) return 'krajom';
-  if(t.includes('ไม่มีแขน') || t.includes('ไม่เอาแขน') || t.includes('ไม่รับแขน') || t.includes('แขนกุด') || t.includes('แขนระบาย') || t.includes('ระบายแขน')) return 'ruffle';
+  if(t.includes('ไม่มีแขน') || t.includes('ไม่เอาแขน') || t.includes('ไม่รับแขน') || t.includes('แขนกุด') || t.includes('แขนระบาย') || t.includes('ระบายแขน') || t.includes('ระบาย')) return 'ruffle';
   if(t.includes('เดรส') || t.includes('เดช') || t.includes('คอกลม') || t.includes('แขนสั้น') || t.includes('มีแขน')) return 'dress';
   return '';
 }
@@ -730,7 +735,7 @@ function extractMultiStyleQty(text){
   s = s.replace(/(?:ไม่เอา|ไม่รับ)\s*(?:คอจีบ|กระโจมอกอาบน้ำ|กระโจมอก|กะโจมอก|กระโจม|กะโจม)/g, ' ');
 
   // เรียงคำยาวไปสั้น และวาง "ไม่มีแขน/ไม่เอาแขน" ก่อน "มีแขน" เสมอ
-  const styleAlt = 'ชุดกระโจมอกอาบน้ำ|กระโจมอกอาบน้ำ|ชุดกระโจมอก|ชุดกะโจมอก|กระโจมอก|กะโจมอก|กระโจม|กะโจม|ชุดนอนแขนระบาย|แบบไม่มีแขน|ไม่มีแขน|ไม่เอาแขน|ไม่รับแขน|แขนระบาย|ระบายแขน|แขนกุด|ชุดเดรสคอกลมแขนสั้น|ชุดเดรสคอกลม|เดรสคอกลมแขนสั้น|เดรสคอกลม|เดชคอกลม|คอกลมแขนสั้น|คอกลม|แบบมีแขน|มีแขน|แขนสั้น|ชุดเดรส|เดรส|เดช';
+  const styleAlt = 'ชุดกระโจมอกอาบน้ำ|กระโจมอกอาบน้ำ|ชุดกระโจมอก|ชุดกะโจมอก|กระโจมอก|กะโจมอก|กระโจม|กะโจม|ชุดนอนแขนระบาย|แบบไม่มีแขน|ไม่มีแขน|ไม่เอาแขน|ไม่รับแขน|แขนระบาย|ระบายแขน|แขนกุด|ระบาย|ชุดเดรสคอกลมแขนสั้น|ชุดเดรสคอกลม|เดรสคอกลมแขนสั้น|เดรสคอกลม|เดชคอกลม|คอกลมแขนสั้น|คอกลม|แบบมีแขน|มีแขน|แขนสั้น|ชุดเดรส|เดรส|เดช';
   const numAlt = '\\d{1,2}|ยี่สิบ|สิบเก้า|สิบแปด|สิบเจ็ด|สิบหก|สิบห้า|สิบสี่|สิบสาม|สิบสอง|สิบเอ็ด|สิบ|เก้า|แปด|เจ็ด|หก|ห้า|สี่|สาม|สอง|หนึ่ง';
   const unitAlt = 'ชุด|ชุค|ชด|ตัว|ต้ว|ตั้ว';
   const hasAnyUnit = new RegExp('(?:' + unitAlt + ')').test(s);
@@ -1540,7 +1545,8 @@ const SIZE_REPLY_KRAJOM = 'ชุดกระโจมอกจะมีไซ�
 function isSleevelessOrRuffleStyle(text){
   if(!text) return false;
   const s = normalizeText(text).toLowerCase();
-  return s.includes('ไม่มีแขน') || s.includes('ไม่เอาแขน') || s.includes('ไม่รับแขน') || s.includes('แขนกุด') || s.includes('แขนระบาย') || s.includes('ระบายแขน');
+  const sSafe = s.replace(/ระบายอากาศ|ระบายความร้อน|ระบายสี|ระบายเหงื่อ/g, ' ');
+  return sSafe.includes('ไม่มีแขน') || sSafe.includes('ไม่เอาแขน') || sSafe.includes('ไม่รับแขน') || sSafe.includes('แขนกุด') || sSafe.includes('แขนระบาย') || sSafe.includes('ระบายแขน') || sSafe.includes('ระบาย');
 }
 function isSleevedDressStyle(text){
   if(!text) return false;
@@ -5178,6 +5184,89 @@ async function finalizeCompletedOrder(senderId, state, userText, pageId, lineOpt
   await sendMetaPurchaseCAPI(senderId, pageId || order.pageId || LAST_PAGE_ID, order);
   await saveState(senderId, state);
 }
+function snapshotPrevDoneOrder(senderId, order){
+  const sid = String(senderId || '');
+  const prevPending = PENDING_LINE_ORDERS.get(sid);
+  const doneAt = Number((order && order.doneAt) || 0);
+  const within24h = !!(doneAt && (Date.now() - doneAt < 24 * 60 * 60 * 1000));
+  return {
+    wasDone: !!(order && order.stage === 'done' && !order.declined),
+    lineSent: !!(order && order.lineSent),
+    linePending: !!(order && order.linePending) || !!prevPending,
+    pendingPrefix: (prevPending && prevPending.prefix) ? String(prevPending.prefix) : '',
+    doneAt: doneAt,
+    within24h: within24h,
+    payment: (order && order.payment) ? String(order.payment) : '',
+    slipVerified: !!(order && order.slipVerified),
+    paidAmount: Number((order && order.paidAmount) || 0),
+    total: Number((order && order.total) || 0),
+    capiSent: !!(order && order.capiSent)
+  };
+}
+async function tryFinishOrderReplacement(senderId, state, userText, pageId, prevSnap, opts){
+  if(!prevSnap || !prevSnap.wasDone || !prevSnap.within24h) return false;
+  const order = state.order;
+  const history = state.history;
+  if(!order || !order.name || !order.phone || !order.address) return false;
+  const forceReplace = !!(opts && opts.forceReplace);
+  if(!forceReplace && !isReplaceOrder(userText)) return false;
+
+  order.remote = isRemote(order.address);
+  const calc = calcOrderTotal(order);
+  order.total = calc.total;
+  const askedInTime = !!(userText && normalizeText(userText).includes('ทัน'));
+  const leadTxt = askedInTime ? 'ทันจ้า แก้ไขรายการให้เรียบร้อยแล้วจ้าคุณพี่😘' : 'แก้ไขรายการให้เรียบร้อยแล้วจ้าคุณพี่😘';
+  const paidRef = prevSnap.paidAmount || prevSnap.total || 0;
+  const canAutoDone = (prevSnap.payment === 'cod') || (prevSnap.payment === 'transfer' && prevSnap.slipVerified && calc.total <= paidRef);
+
+  if(canAutoDone){
+    order.payment = prevSnap.payment;
+    order.slipVerified = prevSnap.slipVerified;
+    order.paidAmount = prevSnap.paidAmount;
+    order.capiSent = prevSnap.capiSent;
+    order.stage = 'done';
+    order.doneAt = Date.now();
+    order.lineSent = false;
+    if(!order.fbName){
+      await getFacebookUserName(senderId, order, pageId || order.pageId || LAST_PAGE_ID);
+    }
+    const updatedSum = formatOrderSummary(order);
+    const linePrefix = prevSnap.lineSent ? '⚠️ [แก้ไขออเดอร์เดิม - ยกเลิกอันก่อนหน้า]' : (prevSnap.pendingPrefix || '');
+    const replyDone = leadTxt + '\n\n' + updatedSum;
+    await schedulePendingLineOrder(senderId, order, updatedSum, { force: !!linePrefix, prefix: linePrefix });
+    history.push({ role: 'user', text: (opts && opts.userLog) || userText || '[เปลี่ยนรายการ]' }, { role: 'model', text: '[เปลี่ยนรายการหลังสรุปงาน] ' + replyDone });
+    await saveState(senderId, state);
+    await sendText(senderId, replyDone);
+    return true;
+  }
+
+  // กรณีโอนแล้วแต่ยอดใหม่สูงกว่ายอดเดิม หรือยังไม่มีวิธีจ่าย -> ไม่ต้องขอชื่อที่อยู่ใหม่ ให้แจ้งยอดและถามจ่าย/โอนส่วนต่างเลย
+  await removePendingLineOrder(senderId, true);
+  order.lineSent = false;
+  order.linePending = false;
+  order.linePendingAt = 0;
+  order.isLineUpdate = prevSnap.lineSent ? '⚠️ [แก้ไขออเดอร์เดิม - ยกเลิกอันก่อนหน้า]' : (prevSnap.pendingPrefix || '');
+  const prod = formatCodesByProduct(order.codes, order.colors, order);
+  const freeTxt = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
+  const remTxt = order.remote ? ' (รวมพื้นที่ห่างไกล +50.-)' : '';
+  if(prevSnap.payment === 'transfer' && prevSnap.slipVerified && calc.total > paidRef){
+    const diff = calc.total - paidRef;
+    order.payment = 'transfer';
+    order.slipVerified = false;
+    order.stage = 'await_transfer_slip';
+    const replyDiff = (askedInTime ? 'ทันจ้า ' : 'ได้เลยจ้า ') + 'เปลี่ยนรายการให้แล้วนะจ้ะ\n' + prod + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + freeTxt + remTxt + '\n\nคุณพี่โอนเพิ่มส่วนต่าง ' + diff + '.- แล้วส่งสลิปมาให้ทางร้านเช็คสักนิดนะจ้ะ😘';
+    history.push({ role: 'user', text: (opts && opts.userLog) || userText || '[เปลี่ยนรายการ]' }, { role: 'model', text: replyDiff });
+    await saveState(senderId, state);
+    await sendText(senderId, replyDiff);
+    return true;
+  }
+  order.stage = 'await_payment';
+  const replyPay = (askedInTime ? 'ทันจ้า ' : 'ได้เลยจ้า ') + 'เปลี่ยนรายการให้แล้วนะจ้ะ\n' + prod + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + freeTxt + remTxt + '\n\nคุณพี่สะดวกปลายทางหรือโอนดีจ้ะ😘';
+  history.push({ role: 'user', text: (opts && opts.userLog) || userText || '[เปลี่ยนรายการ]' }, { role: 'model', text: replyPay });
+  await saveState(senderId, state);
+  await sendText(senderId, replyPay);
+  return true;
+}
 
 app.post('/webhook', async function(req,res){
   res.status(200).send('EVENT_RECEIVED');
@@ -5371,7 +5460,10 @@ async function handleOneMessaging(messaging){
       // ตัดสติกเกอร์ที่ Facebook แนบมาใน payload.sticker_id ทิ้งทันที ไม่ต้องโหลดรูป/ยิง Gemini
       const imgs = _atts.filter(function(a){ return a.type === 'image' && a.payload && a.payload.url && !a.payload.sticker_id; });
       const doneRefMs = order.doneAt || order.lastBotReplyAt || 0;
-      const isRecentDoneImageOnly = order.stage === 'done' && !(_rawText && _rawText.trim()) && doneRefMs > 0 && (Date.now() - doneRefMs < 24 * 60 * 60 * 1000);
+      const existingBatchBeforeImg = chatBatchMem.get(senderId) || [];
+      const hasPendingBatchNow = existingBatchBeforeImg.length > 0;
+      const withinLineDelayGrace = !!order.linePending || PENDING_LINE_ORDERS.has(String(senderId)) || (doneRefMs > 0 && (Date.now() - doneRefMs < Math.max(LINE_ORDER_DELAY_MS, 15 * 60 * 1000)));
+      const isRecentDoneImageOnly = order.stage === 'done' && !(_rawText && _rawText.trim()) && !hasPendingBatchNow && !withinLineDelayGrace && doneRefMs > 0 && (Date.now() - doneRefMs < 24 * 60 * 60 * 1000);
       const isClaimEvidenceMedia = order.stage === 'await_claim_evidence';
       if(isClaimEvidenceMedia){
         console.log('[IMAGE-CLAIM-EVIDENCE] Customer sent claim photo/video -> leaving for admin sender=' + senderId);
@@ -5595,6 +5687,8 @@ async function processChatBatch(senderId, items){
       const n = normalizeCode(String(img.code).trim());
       if(n && !readCodes.includes(n)) readCodes.push(n);
     }
+    const _prevSnapImg = snapshotPrevDoneOrder(senderId, order);
+    const _isReplaceImg = !!(combinedText && isReplaceOrder(combinedText));
     if(order.declined || order.stage === 'done' || order.stage === 'tracking_done' || order.stage === 'await_tracking_followup' || order.stage === 'await_claim_evidence' || order.stage === 'await_admin_reply'){
       order.skipReviewFollowup = false;
       order.trackingOldPhone = '';
@@ -5621,6 +5715,13 @@ async function processChatBatch(senderId, items){
       order.noDupColor = false;
       order.excludeColors = [];
       if(combinedText) applyColorNotesToOrder(order, combinedText);
+    } else if(_isReplaceImg && readCodes.length > 0){
+      order.codes = [];
+      order.colors = [];
+      order.dressColors = [];
+      order.ruffleQty = 0;
+      order.dressQty = 0;
+      order.krajomQty = 0;
     }
     if(!order.codes) order.codes = [];
     for(const c of readCodes){ if(!order.codes.includes(c)) order.codes.push(c); }
@@ -5640,21 +5741,38 @@ async function processChatBatch(senderId, items){
       const dColorLen = (order.dressColors && order.dressColors.length) ? order.dressColors.length : 0;
       if(combinedText && isCODChoice(combinedLower)) order.payment = 'cod';
       order.qty = order.codes.length + colorLen + dColorLen + (order.krajomQty || 0);
-      // กำลังขอที่อยู่ใหม่ ยังไม่บวกพื้นที่ห่างไกล +50 ล่วงหน้า (จะไปตรวจจริงตอนลูกค้าส่งที่อยู่เข้ามาใน proceedAfterAddress)
-      order.remote = false;
-      order.remoteImagesSent = false;
-      const calc = calcOrderTotal(order, false);
-      order.total = calc.total;
-      const freeTxt = (order.qty >= 4) ? 'ส่งฟรีจ้า' : 'จ้า';
-      const prodLine = formatCodesByProduct(order.codes, order.colors, order);
-      let reply = prodLine + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + freeTxt + '\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
-      if(noCodeCount > 0){
-        order.awaitingMissingCodes = true;
-        reply = prodLine + ' รวม ' + order.codes.length + ' ชุด = ' + calc.total + '.-' + freeTxt + '\n\nอ่านได้ ' + order.codes.length + ' จาก ' + productImgs.length + ' รูปจ้ะคุณพี่ รูปที่อ่านป้ายไม่ออก ' + noCodeCount + ' รูป ช่วยพิมพ์รหัสป้ายแดงของรูปนั้นมาหน่อยนะจ้ะ เช่น A01\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
-      } else {
-        order.awaitingMissingCodes = false;
+      // กรณีเปลี่ยนรายการหลังสรุปงาน (เช่น "ขอเปลี่ยนทันใหม่คะ จะเปลี่ยนเป็นคอกลม2ตัว ระบาย2ตัวคะ" + ส่งรูปสินค้า 4 รูป) -> ใช้ชื่อ/เบอร์/ที่อยู่เดิมและอัปเดตคิวชะลอ LINE 10 นาทีทันที!
+      if(noCodeCount === 0 && await tryFinishOrderReplacement(senderId, state, combinedText, pageId, _prevSnapImg, { userLog: (combinedText ? (combinedText + ' ') : '') + '[ส่งรูปสินค้ามา ' + productImgs.length + ' รูป]' })){
+        return;
       }
-      order.stage = 'await_address';
+      const _keepAddrImg = !_prevSnapImg.wasDone && _isReplaceImg && order.phone && order.address && noCodeCount === 0;
+      if(_keepAddrImg){
+        order.remote = isRemote(order.address);
+      } else {
+        // กำลังขอที่อยู่ใหม่ ยังไม่บวกพื้นที่ห่างไกล +50 ล่วงหน้า (จะไปตรวจจริงตอนลูกค้าส่งที่อยู่เข้ามาใน proceedAfterAddress)
+        order.remote = false;
+        order.remoteImagesSent = false;
+      }
+      const calc = calcOrderTotal(order);
+      order.total = calc.total;
+      const freeTxt = (order.qty >= 4 && !order.remote) ? 'ส่งฟรีจ้า' : 'จ้า';
+      const prodLine = formatCodesByProduct(order.codes, order.colors, order);
+      let reply = '';
+      if(_keepAddrImg){
+        const remImgTxt = order.remote ? ' (รวมพื้นที่ห่างไกล +50.-)' : '';
+        order.awaitingMissingCodes = false;
+        order.stage = 'await_payment';
+        reply = 'ได้เลยจ้า เปลี่ยนรายการให้แล้วนะจ้ะ\n' + prodLine + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + freeTxt + remImgTxt + '\n\nคุณพี่สะดวกปลายทางหรือโอนดีจ้ะ😘';
+      } else {
+        reply = prodLine + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + freeTxt + '\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
+        if(noCodeCount > 0){
+          order.awaitingMissingCodes = true;
+          reply = prodLine + ' รวม ' + order.codes.length + ' ชุด = ' + calc.total + '.-' + freeTxt + '\n\nอ่านได้ ' + order.codes.length + ' จาก ' + productImgs.length + ' รูปจ้ะคุณพี่ รูปที่อ่านป้ายไม่ออก ' + noCodeCount + ' รูป ช่วยพิมพ์รหัสป้ายแดงของรูปนั้นมาหน่อยนะจ้ะ เช่น A01\n\nรบกวนขอ\nชื่อ \nเบอร์โทรและเบอร์โทรสำรอง \nที่อยู่จร้า📬😘\n\nสินค้าส่งทันที ส่งถึงมือใน 3-4 วันจ้าา🚀🚀🚀';
+        } else {
+          order.awaitingMissingCodes = false;
+        }
+        order.stage = 'await_address';
+      }
       history.push({ role: 'user', text: '[ส่งรูปสินค้ามา ' + productImgs.length + ' รูป]' }, { role: 'model', text: reply });
       await saveState(senderId, state);
       await sendText(senderId, reply);
@@ -7508,6 +7626,7 @@ async function processChatBatch(senderId, items){
   const codes = extractCodes(userText, { keepDuplicates: true });
   const kOrderMain = extractKrajomOrder(userText);
   if(codes.length){
+    const _prevSnapCodes = snapshotPrevDoneOrder(senderId, order);
     const _wasDone = (order.declined || order.stage === 'done' || order.stage === 'tracking_done' || order.stage === 'await_tracking_followup' || order.stage === 'await_claim_evidence' || order.stage === 'await_admin_reply');
     if(_wasDone){
       order.skipReviewFollowup = false;
@@ -7564,7 +7683,8 @@ async function processChatBatch(senderId, items){
     order.awaitingMissingCodes = false;
     if(isCOD(userText)) order.payment = 'cod';
     else if(isTransfer(userText)) order.payment = 'transfer';
-    const _keepAddrCodes = _isAddCodes && order.phone && order.address && order.stage !== 'done';
+    if(await tryFinishOrderReplacement(senderId, state, userText, pageId, _prevSnapCodes)) return;
+    const _keepAddrCodes = (_isAddCodes || (!_wasDone && isReplaceOrder(userText))) && order.phone && order.address && order.stage !== 'done';
     if(!_keepAddrCodes){
       order.remote = false;
       order.remoteImagesSent = false;
@@ -7600,6 +7720,7 @@ async function processChatBatch(senderId, items){
   // =========================================================================
   const _colors = extractColors(userText);
   if(_colors.length && !isCOD(userText) && !isTransfer(userText)){
+    const _prevSnapColors = snapshotPrevDoneOrder(senderId, order);
     const _wasDoneC = (order.declined || order.stage === 'done' || order.stage === 'tracking_done' || order.stage === 'await_tracking_followup' || order.stage === 'await_claim_evidence' || order.stage === 'await_admin_reply');
     if(_wasDoneC){
       order.skipReviewFollowup = false;
@@ -7651,7 +7772,8 @@ async function processChatBatch(senderId, items){
     const _prevDressLenC = (order.dressColors && order.dressColors.length) ? order.dressColors.length : 0;
     const _prevKrajomC = order.krajomQty || 0;
     order.qty = _prevCodesLenC + _prevColorsLenC + _prevDressLenC + _prevKrajomC;
-    const _keepAddrColors = _isAddColors && order.phone && order.address && order.stage !== 'done';
+    if(await tryFinishOrderReplacement(senderId, state, userText, pageId, _prevSnapColors)) return;
+    const _keepAddrColors = (_isAddColors || (!_wasDoneC && isReplaceOrder(userText))) && order.phone && order.address && order.stage !== 'done';
     if(!_keepAddrColors){
       order.remote = false;
       order.remoteImagesSent = false;
@@ -7680,6 +7802,7 @@ async function processChatBatch(senderId, items){
   const multiStyleQ = extractMultiStyleQty(userText);
   const qty = multiStyleQ.styleCount >= 2 ? multiStyleQ.totalQty : extractQty(userText);
   if(qty){
+    const _prevSnapQty = snapshotPrevDoneOrder(senderId, order);
     const _wasDoneQ = (order.declined || order.stage === 'done' || order.stage === 'tracking_done' || order.stage === 'await_tracking_followup' || order.stage === 'await_claim_evidence' || order.stage === 'await_admin_reply');
     if(_wasDoneQ){
       order.skipReviewFollowup = false;
@@ -7760,7 +7883,8 @@ async function processChatBatch(senderId, items){
     }
     if(isCOD(userText)) order.payment = 'cod';
     else if(isTransfer(userText)) order.payment = 'transfer';
-    const _keepAddrQty = _isAddQty && order.phone && order.address && order.stage !== 'done';
+    if(await tryFinishOrderReplacement(senderId, state, userText, pageId, _prevSnapQty)) return;
+    const _keepAddrQty = (_isAddQty || (!_wasDoneQ && isReplaceOrder(userText))) && order.phone && order.address && order.stage !== 'done';
     if(!_keepAddrQty){
       order.remote = false;
       order.remoteImagesSent = false;
@@ -7799,7 +7923,7 @@ async function processChatBatch(senderId, items){
     const mentionedTotalQ = extractCustomerMentionedTotal(userText);
     const priceFixMsgQ = (mentionedTotalQ && mentionedTotalQ !== calc.total) ? (calc.total + '.-จ้า คุณพี่ ไม่ใช่ ' + mentionedTotalQ + '.-ค่า') : '';
     let reply = '';
-    if(_isAddQty && order.phone && order.address && order.stage !== 'done'){
+    if(_keepAddrQty){
       const _remoteTxtQ = order.remote ? ' (รวมพื้นที่ห่างไกล +50.-)' : '';
       reply = 'ได้เลยจ้า\n' + prodQ + ' รวม ' + order.qty + ' ชุด = ' + calc.total + '.-' + _freeTxtQ + _remoteTxtQ + '\n\nคุณพี่สะดวกปลายทางหรือโอนดีจ้ะ😘';
       order.stage = 'await_payment';
