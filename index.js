@@ -453,7 +453,7 @@ function cleanName(s){
   let x = String(s).replace(/["'“”‘’`\\|<>*_\[\]{}()]/g, '').replace(/\s+/g, ' ').trim();
   x = x.replace(/"/g, '');
   x = x.replace(/^(?:ชื่อผู้รับ|ผู้รับ|ผู้ส่ง|ส่งต่อ|ส่งถึง|เรียน|ชื่อ\s*-\s*นามสกุล|ชื่อนามสกุล|ชื่อ)\s*[:：\-]?\s*/g, '').trim();
-  x = x.replace(/\s*(?:เบอร์โทร(?:ศัพท์)?|เบอร์มือถือ|โทร(?:ศัพท์)?)\s*\.?\s*[:：]?\s*$/g, '').trim();
+  x = x.replace(/\s*(?:ที่อยู่จัดส่ง|ที่อยู่ผู้รับ|ที่อยู่|เบอร์โทร(?:ศัพท์)?|เบอร์มือถือ|โทร(?:ศัพท์)?)\s*\.?\s*[:：\-]?\s*$/g, '').trim();
   return x;
 }
 function isFillerLine(line){
@@ -579,14 +579,28 @@ function extractNameAndAddress(rawText, fallbackName){
   let addrRaw = addrLines.length ? addrLines.join(' ') : String(rawText || '');
   addrRaw = stripPostalFromLine(addrRaw);
 
-  // รอบที่ 3: กรณีลูกค้าพิมพ์ชื่อ+ที่อยู่ติดกันในบรรทัดเดียว (เช่น "คุณคมคาย ขันทอง (ต่อครูจิ๋ม) 11 ถนน ตีคลี อ.ตาคลี จ.นครสวรรค์")
+  // รอบที่ 3: กรณีลูกค้าพิมพ์ชื่อ+ที่อยู่ติดกันในบรรทัดเดียว (เช่น "คุณสุขเกษม รักแต่งาน ที่อยู่ สำนักงานศึกษาธิการภาค 6 ..." หรือ "คุณคมคาย ขันทอง 11 ถนน ตีคลี ...")
   if(nameLineIdxs.size === 0 && addrRaw){
-    const mSingle = addrRaw.match(/^([^\d]{2,60}?)\s+((?:บ้านเลขที่|เลขที่)\s*\d|\d{1,4}(?:\/\d{1,4})?(?=\s|$)|(?:ม\.|หมู่|ซ\.|ซอย|ถ\.|ถนน|ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต).*)/);
-    if(mSingle){
-      const prefixCand = cleanName(mSingle[1]);
-      if(prefixCand && prefixCand.length >= 2 && prefixCand.length <= 55 && !hasAddressMarker(prefixCand) && !isNonNameOrderLine(prefixCand) && !isNoMooLine(prefixCand)){
-        name = prefixCand;
-        addrRaw = mSingle[2];
+    let matchedSingle = false;
+    // 3.1) แยกด้วยคำว่า "ที่อยู่" ที่คั่นระหว่างชื่อกับที่อยู่ชัดเจน
+    const mAddrWord = addrRaw.match(/^([^\d]{2,60}?)\s+ที่อยู่(?:จัดส่ง|ผู้รับ)?\s*[:：\-]?\s+([\s\S]+)$/);
+    if(mAddrWord){
+      const prefixAddrW = cleanName(mAddrWord[1]);
+      if(prefixAddrW && prefixAddrW.length >= 2 && prefixAddrW.length <= 55 && !hasAddressMarker(prefixAddrW) && !isNonNameOrderLine(prefixAddrW) && !isNoMooLine(prefixAddrW)){
+        name = prefixAddrW;
+        addrRaw = mAddrWord[2];
+        matchedSingle = true;
+      }
+    }
+    // 3.2) แยกก่อนชื่อสถานที่ / บ้านเลขที่ / เลขที่ / ตัวเลขบ้าน / ตัวย่อที่อยู่ (เก็บข้อความต่อท้ายทั้งหมดด้วย [\s\S]* ห้ามตัดทิ้ง!)
+    if(!matchedSingle){
+      const mSingle = addrRaw.match(/^([^\d]{2,60}?)\s+((?:(?:สำนักงาน|โรงพยาบาล|รพ\.|โรงเรียน|รร\.|บริษัท|หจก\.?|วัด|อบต\.?|เทศบาล|คอนโด|หอพัก|อพาร์ท|แมนชั่น|แฟลต|ตลาด|ร้าน|ธนาคาร|โรงงาน|สถานี|มหาวิทยาลัย|มหาลัย|วิทยาลัย|ไปรษณีย์|ศาลากลาง|ที่ว่าการ|การไฟฟ้า|การประปา|บ้านเลขที่|เลขที่)\s*\S|\d{1,4}(?:\/\d{1,4})?(?=\s|$)|(?:ม\.|หมู่|ซ\.|ซอย|ถ\.|ถนน|ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต))[\s\S]*)$/);
+      if(mSingle){
+        const prefixCand = cleanName(mSingle[1]);
+        if(prefixCand && prefixCand.length >= 2 && prefixCand.length <= 55 && !hasAddressMarker(prefixCand) && !isNonNameOrderLine(prefixCand) && !isNoMooLine(prefixCand)){
+          name = prefixCand;
+          addrRaw = mSingle[2];
+        }
       }
     }
   }
@@ -604,7 +618,7 @@ function cleanAddress(s){
   pre = pre.replace(/จำนวนรวม\s*\d+/g, ' ');
   let x = pre.replace(/["'“”‘’`\\|<>*_\[\]{}(),]/g, ' ').replace(/\s+/g, ' ').trim();
   x = x.replace(/"/g, '');
-  x = x.replace(/^(?:ชื่อผู้รับ|ผู้รับ|ส่งต่อ|ส่งถึง)\s*[:：\-]?\s*/g, '');
+  x = x.replace(/^(?:ชื่อผู้รับ|ผู้รับ|ส่งต่อ|ส่งถึง|ที่อยู่จัดส่ง|ที่อยู่ผู้รับ|ที่อยู่)\s*[:：\-]?\s*/g, '');
   // แปลงคำเต็ม หมู่ที่ / หมู่ (เฉพาะที่ตามด้วยตัวเลข เพื่อไม่กระทบคำว่า หมู่บ้าน) -> ม.
   x = x.replace(/หมู่(?:ที่)?\s*(\d+)/g, ' ม.$1');
   // แปลงคำเต็ม ตำบล / อำเภอ / จังหวัด -> ต. / อ. / จ. พร้อมเว้นวรรคด้านหน้า
