@@ -4,6 +4,7 @@ const express = require('express');
 const cfg = require('./lib/config');
 const stateMod = require('./lib/state');
 const lineMod = require('./lib/line');
+const chatFlowMod = require('./lib/chatFlow');
 const routesMod = require('./lib/routes');
 
 const app = express();
@@ -39,5 +40,14 @@ app.listen(cfg.PORT, '0.0.0.0', function(){
   console.log('Web check: ' + cfg.BASE_URL + '/  | JSON: ' + cfg.BASE_URL + '/check  | Status: ' + cfg.BASE_URL + '/status');
 });
 
-process.on('SIGTERM', function(){ stateMod.flushStatsToRedis().finally(function(){ process.exit(0); }); });
-process.on('SIGINT', function(){ stateMod.flushStatsToRedis().finally(function(){ process.exit(0); }); });
+let _isShuttingDown = false;
+async function gracefulShutdown(sig){
+  if(_isShuttingDown) return;
+  _isShuttingDown = true;
+  console.log('[SHUTDOWN] Received ' + sig + ' -> flushing pending chats & stats...');
+  try{ await chatFlowMod.flushAllPendingBatchesOnShutdown(20000); } catch(e){ console.log('[SHUTDOWN] batch flush err', e.message); }
+  try{ await stateMod.flushStatsToRedis(); } catch(e){ console.log('[SHUTDOWN] stats flush err', e.message); }
+  process.exit(0);
+}
+process.on('SIGTERM', function(){ gracefulShutdown('SIGTERM'); });
+process.on('SIGINT', function(){ gracefulShutdown('SIGINT'); });
